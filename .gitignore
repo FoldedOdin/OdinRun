@@ -12,6 +12,7 @@ docs/PROGRESS_DIARY.md
 docs/RELEASE_CHECKLIST_v0.1.0.md
 blog/
 .*/
+!.github/
 docs/product-hardening-roadmap.md
 skills-lock.json
 *.pid
