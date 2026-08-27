@@ -6,3 +6,4 @@ export * from "./RunnerRegistrationMapper.js";
 export * from "./StageFlakinessMapper.js";
 export * from "./WebhookDeliveryMapper.js";
 export * from "./ArtifactMapper.js";
+export * from "./RemediationHistoryMapper.js";

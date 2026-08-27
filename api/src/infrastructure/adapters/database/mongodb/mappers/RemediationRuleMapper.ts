@@ -6,18 +6,40 @@ export class RemediationRuleMapper {
     return {
       id: doc._id.toString(),
       enabled: doc.enabled,
+      priority: doc.priority,
       name: doc.name,
       match: {
         pipelineId: doc.match.pipelineId ?? null,
         stageName: doc.match.stageName ?? null,
         anyPatterns: doc.match.anyPatterns ?? [],
         anyHintSubstrings: doc.match.anyHintSubstrings ?? [],
+        stderrContains: doc.match.stderrContains ?? [],
+        exitCodes: doc.match.exitCodes ?? [],
       },
-      action: {
-        type: doc.action.type,
-        maxAttempts: doc.action.maxAttempts,
-        backoffSeconds: doc.action.backoffSeconds,
-      },
+      action: (() => {
+        switch (doc.action.type) {
+          case "retry":
+            return {
+              type: "retry",
+              maxAttempts: doc.action.maxAttempts,
+              backoffSeconds: doc.action.backoffSeconds,
+            };
+          case "command":
+            return {
+              type: "command",
+              command: doc.action.command!,
+              maxAttempts: doc.action.maxAttempts,
+              backoffSeconds: doc.action.backoffSeconds,
+            };
+          case "cleanup":
+            return {
+              type: "cleanup",
+              cleanupCommand: doc.action.cleanupCommand!,
+              maxAttempts: doc.action.maxAttempts,
+              backoffSeconds: doc.action.backoffSeconds,
+            };
+        }
+      })(),
       auto: {
         enabled: doc.auto.enabled,
         minAttempts: doc.auto.minAttempts,

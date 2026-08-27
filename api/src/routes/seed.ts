@@ -6,7 +6,7 @@ export const seedRouter = Router();
 
 seedRouter.post("/internal/seed/pipelines", requireInternalApiKey, async (req, res, next) => {
   try {
-    const { pipelineId, rawYaml } =
+    const { pipelineId, rawYaml, refSha = "seed" } =
       typeof req.body === "object" && req.body !== null
         ? (req.body as Record<string, unknown>)
         : {};
@@ -21,7 +21,7 @@ seedRouter.post("/internal/seed/pipelines", requireInternalApiKey, async (req, r
       return;
     }
 
-    await container.persistence.pipelineRepository.upsertSummaryStats(pipelineId, "seed", rawYaml);
+    await container.persistence.pipelineRepository.upsertSummaryStats(pipelineId, String(refSha), rawYaml);
 
     res.status(204).send();
   } catch (err) {

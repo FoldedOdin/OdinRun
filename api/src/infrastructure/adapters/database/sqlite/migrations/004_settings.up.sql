@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS settings (
+  id TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);

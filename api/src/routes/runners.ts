@@ -36,7 +36,7 @@ runnersRouter.get("/api/runners", async (_req, res, next) => {
 
 runnersRouter.get("/internal/runners/:id/health", requireInternalApiKey, async (req, res, next) => {
   try {
-    const runnerId = req.params.id;
+    const runnerId = req.params.id as string;
     const health = await runnerService.getRunnerHealth(runnerId);
     if (!health) {
       res.status(404).json({ error: "not_found" });

@@ -77,6 +77,15 @@ export async function processGithubWebhookEvent(input: {
     );
   }
 
+  // Fetch the pipeline configuration from GitHub
+  const { githubService } = await import("./githubService.js");
+  const rawYaml = await githubService.fetchFileContent(pipelineId, ".pipelineos.yml", commitSha);
+  if (rawYaml) {
+    await container.persistence.pipelineRepository.upsertSummaryStats(pipelineId, commitSha, rawYaml);
+  } else {
+    logger.warn({ pipelineId, commitSha }, "No .pipelineos.yml found, proceeding with existing config if any");
+  }
+
   const run = await container.persistence.runRepository.create({
     pipelineId,
     commitSha,

@@ -7,10 +7,12 @@ import { requestIdMiddleware } from "./middleware/requestId.js";
 import { analyticsRouter } from "./routes/analytics.js";
 import { healthRouter } from "./routes/health.js";
 import { remediationRouter } from "./routes/remediation.js";
+import { settingsRouter } from "./routes/settings.js";
 import { runnerRouter } from "./routes/runner.js";
 import { runsRouter } from "./routes/runs.js";
 import { seedRouter } from "./routes/seed.js";
 import { webhooksRouter } from "./routes/webhooks.js";
+import { pipelinesRouter } from "./routes/pipelines.js";
 import { runnersRouter } from "./routes/runners.js";
 import { authRouter } from "./routes/auth.js";
 import { secretsRouter } from "./routes/secrets.js";
@@ -69,6 +71,8 @@ export function createApp(logger: Logger): express.Express {
 
   app.use(analyticsRouter);
   app.use(remediationRouter);
+  app.use("/api/settings", settingsRouter);
+  app.use("/api/pipelines", pipelinesRouter);
   app.use(runsRouter);
   app.use(runnersRouter);
   app.use(secretsRouter);

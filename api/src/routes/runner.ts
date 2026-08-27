@@ -9,12 +9,13 @@ import { diagnosisService } from "../services/diagnosisService.js";
 import { container } from "../bootstrap/index.js";
 import { decryptSecret } from "../services/cryptoService.js";
 import { observabilityService } from "../services/observabilityService.js";
+import { remediationService } from "../services/remediationService.js";
 
 export const runnerRouter = Router();
 
 runnerRouter.use("/internal", requireInternalApiKey);
 
-runnerRouter.get("/internal/secrets", async (_req, res, next) => {
+runnerRouter.get("/internal/secrets", async (req, res, next) => {
   try {
     const all = await container.secrets.listPublic();
     const result: Record<string, string> = {};
@@ -28,6 +29,19 @@ runnerRouter.get("/internal/secrets", async (_req, res, next) => {
         }
       }
     }
+
+    const settingsRaw = await container.persistence.settingsRepository.get();
+    if (settingsRaw) {
+      try {
+        const settings = JSON.parse(settingsRaw) as Record<string, unknown>;
+        if (typeof settings.github_pat === "string") {
+          result.GITHUB_PAT = settings.github_pat;
+        }
+      } catch (e) {
+        req.log.error({ err: e }, "failed to parse settings for GITHUB_PAT");
+      }
+    }
+
     res.status(200).json(result);
   } catch (err) {
     next(err);
@@ -254,3 +268,30 @@ runnerRouter.post(
     }
   },
 );
+
+runnerRouter.post("/internal/runs/:id/stages/:stageName/remediate", async (req, res, next) => {
+  try {
+    const { stageError, exitCode } = req.body || {};
+    
+    const result = await remediationService.evaluateFailure({
+      runId: req.params.id,
+      stageName: req.params.stageName,
+      stageError: typeof stageError === "string" ? stageError : undefined,
+      exitCode: typeof exitCode === "number" ? exitCode : undefined,
+    });
+    
+    if (result.action) {
+      req.log.info({
+        runId: req.params.id,
+        stageName: req.params.stageName,
+        action: result.action.action,
+        eventName: "remediation_action_decided"
+      }, "Remediation action decided");
+      res.status(200).json(result.action);
+    } else {
+      res.status(200).json(null); // No remediation
+    }
+  } catch (err) {
+    next(err);
+  }
+});

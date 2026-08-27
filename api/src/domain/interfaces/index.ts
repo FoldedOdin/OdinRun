@@ -4,9 +4,12 @@ export * from "./database/IStageRepository.js";
 export * from "./database/IPipelineRepository.js";
 export * from "./database/IRemediationRuleRepository.js";
 export * from "./database/IRunnerRegistrationRepository.js";
-export * from "./database/IStageFlakinessRepository.js";
 export * from "./database/IWebhookDeliveryRepository.js";
+export * from "./database/IRemediationHistoryRepository.js";
 export * from "./database/IArtifactRepository.js";
+export * from "./database/IStageFlakinessRepository.js";
+export * from "./database/IAIHistoryRepository.js";
+export * from "./database/ISettingsRepository.js";
 export * from "./database/IBackupAdapter.js";
 export * from "./storage/IStorageAdapter.js";
 

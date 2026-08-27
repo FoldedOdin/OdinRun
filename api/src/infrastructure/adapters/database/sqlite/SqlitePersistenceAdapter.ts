@@ -13,6 +13,9 @@ import type {
   IStageFlakinessRepository,
   IWebhookDeliveryRepository,
   IArtifactRepository,
+  IRemediationHistoryRepository,
+  IAIHistoryRepository,
+  ISettingsRepository,
 } from "../../../../domain/index.js";
 import {
   SqliteRunRepository,
@@ -23,6 +26,9 @@ import {
   SqliteStageFlakinessRepository,
   SqliteWebhookDeliveryRepository,
   SqliteArtifactRepository,
+  SqliteRemediationHistoryRepository,
+  SqliteAIHistoryRepository,
+  SqliteSettingsRepository,
 } from "./repositories/index.js";
 import { MigrationRunner } from "./MigrationRunner.js";
 import { SeedRunner } from "./SeedRunner.js";
@@ -45,9 +51,12 @@ export class SqlitePersistenceAdapter implements IPersistenceAdapter {
   private _pipelineRepository: IPipelineRepository | null = null;
   private _remediationRuleRepository: IRemediationRuleRepository | null = null;
   private _runnerRegistrationRepository: IRunnerRegistrationRepository | null = null;
-  private _stageFlakinessRepository: IStageFlakinessRepository | null = null;
   private _webhookDeliveryRepository: IWebhookDeliveryRepository | null = null;
+  private _stageFlakinessRepository: IStageFlakinessRepository | null = null;
   private _artifactRepository: IArtifactRepository | null = null;
+  private _remediationHistoryRepository: IRemediationHistoryRepository | null = null;
+  private _aiHistoryRepository: IAIHistoryRepository | null = null;
+  private _settingsRepository: ISettingsRepository | null = null;
 
   constructor(configOrPath?: string | { getSqlitePath(): string }, existingDb?: Database) {
     if (existingDb) {
@@ -78,6 +87,9 @@ export class SqlitePersistenceAdapter implements IPersistenceAdapter {
     this._stageFlakinessRepository = new SqliteStageFlakinessRepository(db);
     this._webhookDeliveryRepository = new SqliteWebhookDeliveryRepository(db);
     this._artifactRepository = new SqliteArtifactRepository(db);
+    this._remediationHistoryRepository = new SqliteRemediationHistoryRepository(db);
+    this._aiHistoryRepository = new SqliteAIHistoryRepository(db);
+    this._settingsRepository = new SqliteSettingsRepository(db);
     this.migrationRunner = new MigrationRunner(db);
     this.seedRunner = new SeedRunner(db);
   }
@@ -122,8 +134,23 @@ export class SqlitePersistenceAdapter implements IPersistenceAdapter {
   }
 
   get artifactRepository(): IArtifactRepository {
-    if (!this._artifactRepository) throw new Error("Database not connected. Call connect() first.");
+    if (!this._artifactRepository) throw new Error("Not connected");
     return this._artifactRepository;
+  }
+
+  get remediationHistoryRepository(): IRemediationHistoryRepository {
+    if (!this._remediationHistoryRepository) throw new Error("Not connected");
+    return this._remediationHistoryRepository;
+  }
+
+  get aiHistoryRepository(): IAIHistoryRepository {
+    if (!this._aiHistoryRepository) throw new Error("Not connected");
+    return this._aiHistoryRepository;
+  }
+
+  get settingsRepository(): ISettingsRepository {
+    if (!this._settingsRepository) throw new Error("Not connected");
+    return this._settingsRepository;
   }
 
   getRawDatabase(): Database | null {

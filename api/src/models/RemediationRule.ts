@@ -1,20 +1,25 @@
 import mongoose, { Schema } from "mongoose";
 
-export type RemediationActionType = "retry_stage";
+export type RemediationActionType = "retry" | "command" | "cleanup";
 
 export interface RemediationRuleSchemaType {
   enabled: boolean;
+  priority: number;
   name: string;
   match: {
     pipelineId: string | null;
     stageName: string | null;
     anyPatterns: string[];
     anyHintSubstrings: string[];
+    stderrContains: string[];
+    exitCodes: number[];
   };
   action: {
-    type: "retry_stage";
+    type: RemediationActionType;
     maxAttempts: number;
     backoffSeconds: number;
+    command?: string;
+    cleanupCommand?: string;
   };
   auto: {
     enabled: boolean;
@@ -32,11 +37,13 @@ export interface RemediationRuleSchemaType {
   updatedAt: Date;
 }
 
-const retryStageActionSchema = new Schema(
+const remediationActionSchema = new Schema(
   {
-    type: { type: String, required: true, enum: ["retry_stage"] },
+    type: { type: String, required: true, enum: ["retry", "command", "cleanup"] },
     maxAttempts: { type: Number, required: true, min: 1, max: 5 },
     backoffSeconds: { type: Number, required: true, min: 0, max: 120 },
+    command: { type: String, default: null },
+    cleanupCommand: { type: String, default: null },
   },
   { _id: false },
 );
@@ -47,6 +54,8 @@ const remediationMatchSchema = new Schema(
     stageName: { type: String, default: null },
     anyPatterns: { type: [String], default: [] },
     anyHintSubstrings: { type: [String], default: [] },
+    stderrContains: { type: [String], default: [] },
+    exitCodes: { type: [Number], default: [] },
   },
   { _id: false },
 );
@@ -54,9 +63,10 @@ const remediationMatchSchema = new Schema(
 const remediationRuleSchema = new Schema(
   {
     enabled: { type: Boolean, default: true },
+    priority: { type: Number, default: 100 },
     name: { type: String, required: true },
     match: { type: remediationMatchSchema, required: true },
-    action: { type: retryStageActionSchema, required: true },
+    action: { type: remediationActionSchema, required: true },
     auto: {
       enabled: { type: Boolean, default: false },
       minAttempts: { type: Number, default: 10, min: 1, max: 500 },

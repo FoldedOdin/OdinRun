@@ -11,6 +11,7 @@ import type {
   IStageFlakinessRepository,
   IWebhookDeliveryRepository,
   IArtifactRepository,
+  IRemediationHistoryRepository,
 } from "../../../../domain/index.js";
 import {
   MongoRunRepository,
@@ -21,6 +22,7 @@ import {
   MongoStageFlakinessRepository,
   MongoWebhookDeliveryRepository,
   MongoArtifactRepository,
+  MongoRemediationHistoryRepository,
 } from "./repositories/index.js";
 import "../../../../models/Pipeline.js";
 import "../../../../models/RemediationRule.js";
@@ -29,6 +31,9 @@ import "../../../../models/RunnerRegistration.js";
 import "../../../../models/StageFlakinessRecord.js";
 import "../../../../models/WebhookDelivery.js";
 import "../../../../models/Artifact.js";
+import "../../../../models/RemediationHistory.js";
+
+import { MongoAIHistoryRepository } from "./repositories/MongoAIHistoryRepository.js";
 
 export class MongoPersistenceAdapter implements IPersistenceAdapter {
   readonly capabilities: PersistenceCapabilities = {
@@ -50,6 +55,10 @@ export class MongoPersistenceAdapter implements IPersistenceAdapter {
   readonly webhookDeliveryRepository: IWebhookDeliveryRepository =
     new MongoWebhookDeliveryRepository();
   readonly artifactRepository: IArtifactRepository = new MongoArtifactRepository();
+  readonly remediationHistoryRepository: IRemediationHistoryRepository =
+    new MongoRemediationHistoryRepository();
+  readonly aiHistoryRepository: import("../../../../domain/interfaces/database/IAIHistoryRepository.js").IAIHistoryRepository =
+    new MongoAIHistoryRepository();
 
   async connect(logger?: unknown): Promise<void> {
     const uri = process.env.MONGODB_URI;

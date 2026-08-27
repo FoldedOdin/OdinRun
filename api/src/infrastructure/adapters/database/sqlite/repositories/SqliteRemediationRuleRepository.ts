@@ -2,6 +2,7 @@ import type { Database } from "better-sqlite3";
 import type {
   IRemediationRuleRepository,
   RemediationRuleDTO,
+  RemediationRuleActionDTO,
   CreateRemediationRuleInput,
   UpdateRemediationRuleInput,
 } from "../../../../../domain/index.js";
@@ -43,18 +44,23 @@ export class SqliteRemediationRuleRepository implements IRemediationRuleReposito
     const dto: RemediationRuleDTO = {
       id,
       enabled: input.enabled ?? true,
+      priority: input.priority ?? 100,
       name: input.name,
       match: {
         pipelineId: input.match.pipelineId ?? null,
         stageName: input.match.stageName ?? null,
         anyPatterns: input.match.anyPatterns ?? [],
         anyHintSubstrings: input.match.anyHintSubstrings ?? [],
+        stderrContains: input.match.stderrContains ?? [],
+        exitCodes: input.match.exitCodes ?? [],
       },
       action: {
         type: input.action.type,
         maxAttempts: input.action.maxAttempts,
         backoffSeconds: input.action.backoffSeconds,
-      },
+        ...(input.action.type === "command" ? { command: input.action.command } : {}),
+        ...(input.action.type === "cleanup" ? { cleanupCommand: input.action.cleanupCommand } : {}),
+      } as any,
       auto: {
         enabled: input.auto?.enabled ?? false,
         minAttempts: input.auto?.minAttempts ?? 10,
@@ -76,13 +82,14 @@ export class SqliteRemediationRuleRepository implements IRemediationRuleReposito
       .prepare(
         `
         INSERT INTO remediation_rules (
-          id, enabled, name, pipeline_id, stage_name, match_json, action_json, auto_json, stats_json, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          id, enabled, priority, name, pipeline_id, stage_name, match_json, action_json, auto_json, stats_json, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       )
       .run(
         row.id,
         row.enabled,
+        row.priority,
         row.name,
         row.pipeline_id,
         row.stage_name,
@@ -111,6 +118,7 @@ export class SqliteRemediationRuleRepository implements IRemediationRuleReposito
     const updatedDTO: RemediationRuleDTO = {
       ...existing,
       enabled: updates.enabled !== undefined ? updates.enabled : existing.enabled,
+      priority: updates.priority !== undefined ? updates.priority : existing.priority,
       name: updates.name !== undefined ? updates.name : existing.name,
       match: updates.match
         ? {
@@ -124,14 +132,22 @@ export class SqliteRemediationRuleRepository implements IRemediationRuleReposito
               updates.match.anyHintSubstrings !== undefined
                 ? updates.match.anyHintSubstrings
                 : existing.match.anyHintSubstrings,
+            stderrContains:
+              updates.match.stderrContains !== undefined
+                ? updates.match.stderrContains
+                : existing.match.stderrContains,
+            exitCodes:
+              updates.match.exitCodes !== undefined
+                ? updates.match.exitCodes
+                : existing.match.exitCodes,
           }
         : existing.match,
-      action: updates.action
+      action: (updates.action
         ? {
             ...existing.action,
             ...updates.action,
           }
-        : existing.action,
+        : existing.action) as RemediationRuleActionDTO,
       auto: updates.auto
         ? {
             ...existing.auto,
@@ -152,12 +168,13 @@ export class SqliteRemediationRuleRepository implements IRemediationRuleReposito
       .prepare(
         `
         UPDATE remediation_rules
-        SET enabled = ?, name = ?, pipeline_id = ?, stage_name = ?, match_json = ?, action_json = ?, auto_json = ?, stats_json = ?, updated_at = ?
+        SET enabled = ?, priority = ?, name = ?, pipeline_id = ?, stage_name = ?, match_json = ?, action_json = ?, auto_json = ?, stats_json = ?, updated_at = ?
         WHERE id = ?
       `,
       )
       .run(
         row.enabled,
+        row.priority,
         row.name,
         row.pipeline_id,
         row.stage_name,

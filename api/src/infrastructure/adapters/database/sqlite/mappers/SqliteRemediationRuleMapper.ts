@@ -3,6 +3,7 @@ import type { RemediationRuleDTO } from "../../../../../domain/index.js";
 export interface SqliteRemediationRuleRow {
   id: string;
   enabled: number;
+  priority: number;
   name: string;
   pipeline_id: string | null;
   stage_name: string | null;
@@ -24,18 +25,23 @@ export class SqliteRemediationRuleMapper {
     return {
       id: row.id,
       enabled: Boolean(row.enabled),
+      priority: row.priority ?? 100,
       name: row.name,
       match: {
         pipelineId: row.pipeline_id ?? match.pipelineId ?? null,
         stageName: row.stage_name ?? match.stageName ?? null,
         anyPatterns: Array.isArray(match.anyPatterns) ? match.anyPatterns : [],
         anyHintSubstrings: Array.isArray(match.anyHintSubstrings) ? match.anyHintSubstrings : [],
+        stderrContains: Array.isArray(match.stderrContains) ? match.stderrContains : [],
+        exitCodes: Array.isArray(match.exitCodes) ? match.exitCodes : [],
       },
       action: {
-        type: action.type === "retry_stage" ? "retry_stage" : "retry_stage",
+        type: action.type || "retry",
         maxAttempts: typeof action.maxAttempts === "number" ? action.maxAttempts : 2,
         backoffSeconds: typeof action.backoffSeconds === "number" ? action.backoffSeconds : 5,
-      },
+        ...(action.type === "command" ? { command: action.command } : {}),
+        ...(action.type === "cleanup" ? { cleanupCommand: action.cleanupCommand } : {}),
+      } as any,
       auto: {
         enabled: Boolean(auto.enabled),
         minAttempts: typeof auto.minAttempts === "number" ? auto.minAttempts : 10,
@@ -58,6 +64,7 @@ export class SqliteRemediationRuleMapper {
     return {
       id: dto.id,
       enabled: dto.enabled ? 1 : 0,
+      priority: dto.priority ?? 100,
       name: dto.name,
       pipeline_id: dto.match.pipelineId,
       stage_name: dto.match.stageName,
@@ -66,6 +73,8 @@ export class SqliteRemediationRuleMapper {
         stageName: dto.match.stageName,
         anyPatterns: dto.match.anyPatterns,
         anyHintSubstrings: dto.match.anyHintSubstrings,
+        stderrContains: dto.match.stderrContains,
+        exitCodes: dto.match.exitCodes,
       }),
       action_json: JSON.stringify(dto.action),
       auto_json: JSON.stringify(dto.auto),

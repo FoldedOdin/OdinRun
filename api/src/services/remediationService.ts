@@ -1,20 +1,29 @@
 import { container } from "../bootstrap/index.js";
-import type { RemediationRuleDTO } from "../domain/index.js";
+import type { RemediationRuleDTO, FailureContextDTO, RemediationHistoryAttemptDTO } from "../domain/index.js";
+import { FailureContextBuilder } from "./remediation/FailureContextBuilder.js";
+import { RuleEngine } from "./remediation/RuleEngine.js";
+import { RecoveryActionFactory, type RecoveryActionDecision } from "./remediation/RecoveryActions.js";
+import { AIEngine } from "./ai/AIEngine.js";
 
 export interface RemediationRuleView {
   id: string;
   enabled: boolean;
+  priority: number;
   name: string;
   match: {
     pipelineId: string | null;
     stageName: string | null;
     anyPatterns: string[];
     anyHintSubstrings: string[];
+    stderrContains: string[];
+    exitCodes: number[];
   };
   action: {
-    type: "retry_stage";
+    type: "retry" | "command" | "cleanup";
     maxAttempts: number;
     backoffSeconds: number;
+    command?: string;
+    cleanupCommand?: string;
   };
   auto: {
     enabled: boolean;
@@ -53,6 +62,15 @@ function clampInt(value: unknown, fallback: number, min: number, max: number): n
   return Math.min(max, Math.max(min, n));
 }
 
+function asIntArray(value: unknown): number[] {
+  if (!Array.isArray(value)) return [];
+  const out: number[] = [];
+  for (const v of value) {
+    if (typeof v === "number" && Number.isFinite(v)) out.push(Math.floor(v));
+  }
+  return out;
+}
+
 function dtoToView(dto: RemediationRuleDTO): RemediationRuleView {
   const attempts = dto.stats.attempts;
   const saves = dto.stats.saves;
@@ -62,18 +80,23 @@ function dtoToView(dto: RemediationRuleDTO): RemediationRuleView {
   return {
     id: dto.id,
     enabled: dto.enabled,
+    priority: dto.priority ?? 100,
     name: dto.name,
     match: {
       pipelineId: dto.match.pipelineId,
       stageName: dto.match.stageName,
       anyPatterns: dto.match.anyPatterns,
       anyHintSubstrings: dto.match.anyHintSubstrings,
+      stderrContains: dto.match.stderrContains ?? [],
+      exitCodes: dto.match.exitCodes ?? [],
     },
     action: {
       type: dto.action.type,
       maxAttempts: dto.action.maxAttempts,
       backoffSeconds: dto.action.backoffSeconds,
-    },
+      ...(dto.action.type === "command" ? { command: (dto.action as any).command } : {}),
+      ...(dto.action.type === "cleanup" ? { cleanupCommand: (dto.action as any).cleanupCommand } : {}),
+    } as any,
     auto: {
       enabled: dto.auto.enabled,
       minAttempts: dto.auto.minAttempts,
@@ -120,17 +143,22 @@ export const remediationService = {
     const stageName = asNonEmptyString(matchRaw.stageName) ?? null;
     const anyPatterns = asStringArray(matchRaw.anyPatterns, 20);
     const anyHintSubstrings = asStringArray(matchRaw.anyHintSubstrings, 20);
+    const stderrContains = asStringArray(matchRaw.stderrContains, 20);
+    const exitCodes = asIntArray(matchRaw.exitCodes);
 
     const actionRaw =
       typeof obj.action === "object" && obj.action !== null
         ? (obj.action as Record<string, unknown>)
         : null;
     if (actionRaw === null) return null;
-    const type = actionRaw.type === "retry_stage" ? "retry_stage" : null;
+    const type = ["retry", "command", "cleanup"].includes(actionRaw.type as string) ? (actionRaw.type as "retry" | "command" | "cleanup") : null;
     if (type === null) return null;
 
     const maxAttempts = clampInt(actionRaw.maxAttempts, 2, 1, 5);
     const backoffSeconds = clampInt(actionRaw.backoffSeconds, 0, 0, 120);
+    const command = asNonEmptyString(actionRaw.command);
+    const cleanupCommand = asNonEmptyString(actionRaw.cleanupCommand);
+    const priority = clampInt(obj.priority, 100, 1, 1000);
 
     const autoRaw =
       typeof obj.auto === "object" && obj.auto !== null
@@ -147,9 +175,10 @@ export const remediationService = {
 
     const created = await container.persistence.remediationRuleRepository.create({
       enabled,
+      priority,
       name,
-      match: { pipelineId, stageName, anyPatterns, anyHintSubstrings },
-      action: { type, maxAttempts, backoffSeconds },
+      match: { pipelineId, stageName, anyPatterns, anyHintSubstrings, stderrContains, exitCodes },
+      action: { type, maxAttempts, backoffSeconds, command, cleanupCommand } as any,
       auto: { enabled: autoEnabled, minAttempts, disableBelowSuccessRate },
     });
 
@@ -192,5 +221,66 @@ export const remediationService = {
 
   async deleteRule(id: string): Promise<boolean> {
     return container.persistence.remediationRuleRepository.delete(id);
+  },
+
+  async evaluateFailure(input: {
+    runId: string;
+    stageName: string;
+    stageError?: string;
+    exitCode?: number;
+  }): Promise<{ action: RecoveryActionDecision | null; context: FailureContextDTO }> {
+    const builder = new FailureContextBuilder(container.persistence, container.logStorage);
+    const context = await builder.build(input.runId, input.stageName, input.stageError, input.exitCode);
+
+    const rules = await container.persistence.remediationRuleRepository.findActive();
+    const engine = new RuleEngine();
+    
+    const result = engine.evaluate(context, rules);
+
+    if (!result.matched || !result.rule) {
+      const aiEngine = new AIEngine(container.persistence);
+      const aiDecision = await aiEngine.process(context);
+      
+      if (aiDecision) {
+        const attempt: RemediationHistoryAttemptDTO = {
+          id: `attempt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+          runId: context.runId,
+          stageName: context.stageName,
+          ruleId: "ai-remediation",
+          actionTaken: aiDecision.action,
+          actionDetails: aiDecision,
+          attemptNumber: aiDecision.attemptNumber,
+          outcome: "pending",
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        await container.persistence.remediationHistoryRepository.create(attempt);
+        return { action: aiDecision, context };
+      }
+
+      return { action: null, context };
+    }
+
+    const decision = RecoveryActionFactory.create(result.rule, context.attemptCount + 1);
+
+    // Record the attempt
+    const attempt: RemediationHistoryAttemptDTO = {
+      id: `attempt_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+      runId: context.runId,
+      stageName: context.stageName,
+      ruleId: result.rule.id,
+      actionTaken: decision.action,
+      actionDetails: decision,
+      attemptNumber: decision.attemptNumber,
+      outcome: "pending", // Runner will update later, or we can just leave it as pending
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    await container.persistence.remediationHistoryRepository.create(attempt);
+    
+    // Also update stats for the rule
+    await this.recordRuleApplication({ ruleId: result.rule.id, outcome: "attempt" });
+
+    return { action: decision, context };
   },
 } as const;

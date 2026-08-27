@@ -5,5 +5,8 @@ export * from "./remediationRule.dto.js";
 export * from "./runnerRegistration.dto.js";
 export * from "./stageFlakiness.dto.js";
 export * from "./webhookDelivery.dto.js";
+export * from "./failureContext.dto.js";
+export * from "./remediationHistory.dto.js";
 export * from "./artifact.dto.js";
 export * from "./secret.dto.js";
+export * from "./aiHistory.dto.js";

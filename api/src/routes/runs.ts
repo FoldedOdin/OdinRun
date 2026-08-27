@@ -2,6 +2,9 @@ import { Router } from "express";
 import { diagnosisService } from "../services/diagnosisService.js";
 import { runService } from "../services/runService.js";
 import { handleSseStream } from "../ws/logStream.js";
+import { AIEngine } from "../services/ai/AIEngine.js";
+import { FailureContextBuilder } from "../services/remediation/FailureContextBuilder.js";
+import { container } from "../bootstrap/index.js";
 
 /**
  * Run listing and detail endpoints; handlers added when persistence layer is complete.
@@ -77,6 +80,54 @@ runsRouter.get("/api/runs/:id/stages/:stageName/diagnosis", async (req, res, nex
       return;
     }
     res.status(200).json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+runsRouter.get("/api/runs/:id/stages/:stageName/ai-diagnosis", async (req, res, next) => {
+  try {
+    const builder = new FailureContextBuilder(container.persistence, container.logStorage);
+    // Since we don't know the exact stageError or exitCode from the URL, we pass undefined,
+    // the builder fetches the stage anyway, but it won't have the explicit exitCode from the runner.
+    // In a real scenario we'd fetch the stage from DB and extract the exitCode.
+    const stage = await container.persistence.stageRepository.findStage(req.params.id, req.params.stageName);
+    if (!stage) {
+      res.status(404).json({ error: "not_found" });
+      return;
+    }
+
+    // 1. Check if we already have an AI History record for this stage
+    const history = await container.persistence.aiHistoryRepository.findByRunAndStage(req.params.id, req.params.stageName);
+    if (history && history.length > 0) {
+      // Return the most recent one
+      res.status(200).json({
+        diagnosis: history[0].diagnosis,
+        recoveryDecision: history[0].recoveryDecision,
+        provider: history[0].provider,
+        model: history[0].model,
+      });
+      return;
+    }
+
+    // 2. Otherwise generate a new one
+    const context = await builder.build(req.params.id, req.params.stageName, undefined, undefined);
+    const engine = new AIEngine(container.persistence);
+    const decision = await engine.process(context);
+    
+    // Fetch the newly created record to get diagnosis details
+    const updatedHistory = await container.persistence.aiHistoryRepository.findByRunAndStage(req.params.id, req.params.stageName);
+    if (updatedHistory && updatedHistory.length > 0) {
+      res.status(200).json({
+        diagnosis: updatedHistory[0].diagnosis,
+        recoveryDecision: updatedHistory[0].recoveryDecision,
+        provider: updatedHistory[0].provider,
+        model: updatedHistory[0].model,
+      });
+      return;
+    }
+
+    res.status(200).json({ diagnosis: null, recoveryDecision: decision });
   } catch (err) {
     next(err);
   }

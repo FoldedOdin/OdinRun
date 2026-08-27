@@ -6,3 +6,4 @@ export * from "./MongoRunnerRegistrationRepository.js";
 export * from "./MongoStageFlakinessRepository.js";
 export * from "./MongoWebhookDeliveryRepository.js";
 export * from "./MongoArtifactRepository.js";
+export * from "./MongoRemediationHistoryRepository.js";

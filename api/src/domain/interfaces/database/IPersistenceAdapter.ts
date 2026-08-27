@@ -4,8 +4,11 @@ import type { IPipelineRepository } from "./IPipelineRepository.js";
 import type { IRemediationRuleRepository } from "./IRemediationRuleRepository.js";
 import type { IRunnerRegistrationRepository } from "./IRunnerRegistrationRepository.js";
 import type { IStageFlakinessRepository } from "./IStageFlakinessRepository.js";
+import type { IAIHistoryRepository } from "./IAIHistoryRepository.js";
 import type { IWebhookDeliveryRepository } from "./IWebhookDeliveryRepository.js";
 import type { IArtifactRepository } from "./IArtifactRepository.js";
+import type { IRemediationHistoryRepository } from "./IRemediationHistoryRepository.js";
+import type { ISettingsRepository } from "./ISettingsRepository.js";
 
 export interface PersistenceCapabilities {
   readonly supportsTransactions: boolean;
@@ -32,8 +35,11 @@ export interface IPersistenceAdapter {
   readonly remediationRuleRepository: IRemediationRuleRepository;
   readonly runnerRegistrationRepository: IRunnerRegistrationRepository;
   readonly stageFlakinessRepository: IStageFlakinessRepository;
+  readonly aiHistoryRepository: IAIHistoryRepository;
   readonly webhookDeliveryRepository: IWebhookDeliveryRepository;
   readonly artifactRepository: IArtifactRepository;
+  readonly remediationHistoryRepository: IRemediationHistoryRepository;
+  readonly settingsRepository: ISettingsRepository;
 
   connect(logger?: unknown): Promise<void>;
   disconnect(): Promise<void>;

@@ -126,8 +126,26 @@ export function attachLogWebSocketServer(httpServer: Server, logger: Logger): vo
 
     const unsubscribe = observabilityService.subscribeToRun(runId, (event: any) => {
       if (ws.readyState === ws.OPEN) {
-        const payloadToSend =
+        let payloadToSend =
           event?.payload && typeof event.payload.type === "string" ? event.payload : event;
+          
+        if (event?.type === "StageStatusChanged") {
+          payloadToSend = {
+            type: "stage_status",
+            runId: event.payload.runId,
+            stageName: event.payload.stageName,
+            status: event.payload.status,
+            timestamp: nowIso(),
+          };
+        } else if (event?.type === "RunStatusChanged") {
+          payloadToSend = {
+            type: "run_status",
+            runId: event.payload.runId,
+            status: event.payload.status,
+            timestamp: nowIso(),
+          };
+        }
+        
         ws.send(safeJsonStringify(payloadToSend));
       }
     });
@@ -174,8 +192,26 @@ export function handleSseStream(req: Request, res: Response): void {
 
   // Register this response as a streaming client.
   const unsubscribe = observabilityService.subscribeToRun(runId, (event: any) => {
-    const payloadToSend =
+    let payloadToSend =
       event?.payload && typeof event.payload.type === "string" ? event.payload : event;
+      
+    if (event?.type === "StageStatusChanged") {
+      payloadToSend = {
+        type: "stage_status",
+        runId: event.payload.runId,
+        stageName: event.payload.stageName,
+        status: event.payload.status,
+        timestamp: nowIso(),
+      };
+    } else if (event?.type === "RunStatusChanged") {
+      payloadToSend = {
+        type: "run_status",
+        runId: event.payload.runId,
+        status: event.payload.status,
+        timestamp: nowIso(),
+      };
+    }
+    
     const data = safeJsonStringify(payloadToSend);
     const frame = `data: ${data}\n\n`;
     try {

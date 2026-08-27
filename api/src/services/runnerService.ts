@@ -270,6 +270,21 @@ export const runnerService = {
           success: status === "success",
         })
         .catch(() => undefined);
+
+      // PIP-37B Learning Loop: Update AI History if this stage was remediated
+      void (async () => {
+        try {
+          const aiHistories = await container.persistence.aiHistoryRepository.findByRunAndStage(runId, stageName);
+          if (aiHistories.length > 0) {
+            // Get the most recent one
+            const latest = aiHistories.sort((a, b) => b.createdAt - a.createdAt)[0];
+            // If it's executed but hasn't been marked successful/failed yet, OR if we just want to mark it now
+            await container.persistence.aiHistoryRepository.updateExecutionStatus(latest.id, true, status === "success");
+          }
+        } catch (err) {
+          console.error("[RunnerService] Failed to update AI history execution status:", err);
+        }
+      })();
     }
 
     return true;

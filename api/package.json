@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && mkdir -p dist/infrastructure/adapters/database/sqlite/migrations && cp src/infrastructure/adapters/database/sqlite/migrations/*.sql dist/infrastructure/adapters/database/sqlite/migrations/",
     "start": "node dist/index.js",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",

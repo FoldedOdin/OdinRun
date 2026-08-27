@@ -43,8 +43,10 @@ export class MigrationRunner {
     this.ensureMigrationsTable();
 
     if (!fs.existsSync(this.migrationsDir)) {
+      console.log(`[MigrationRunner] Migrations dir not found: ${this.migrationsDir}`);
       return;
     }
+    console.log(`[MigrationRunner] Running migrations from: ${this.migrationsDir}`);
 
     const appliedSet = new Set(this.getAppliedMigrations().map((m) => m.version));
     const files = fs
@@ -52,8 +54,11 @@ export class MigrationRunner {
       .filter((f) => f.endsWith(".up.sql"))
       .sort();
 
+    console.log(`[MigrationRunner] Found ${files.length} migration files.`);
+
     for (const file of files) {
       const version = file.replace(/\.up\.sql$/, "");
+      console.log(`[MigrationRunner] Checking version: ${version}, applied: ${appliedSet.has(version)}`);
       if (appliedSet.has(version)) {
         continue;
       }

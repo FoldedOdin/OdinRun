@@ -6,3 +6,4 @@ export * from "./SqliteRunnerRegistrationMapper.js";
 export * from "./SqliteStageFlakinessMapper.js";
 export * from "./SqliteWebhookDeliveryMapper.js";
 export * from "./SqliteArtifactMapper.js";
+export * from "./SqliteRemediationHistoryMapper.js";

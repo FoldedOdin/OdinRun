@@ -1,8 +1,28 @@
 import { Router } from "express";
 import { requireInternalApiKey } from "../middleware/requireInternalApiKey.js";
 import { remediationService } from "../services/remediationService.js";
+import { container } from "../bootstrap/index.js";
 
 export const remediationRouter = Router();
+
+// User-facing AI History endpoint
+remediationRouter.get("/api/remediation/ai-history", async (req, res, next) => {
+  try {
+    const pipelineIdRaw = req.query.pipelineId;
+    const pipelineId =
+      typeof pipelineIdRaw === "string" && pipelineIdRaw.trim() !== ""
+        ? pipelineIdRaw.trim()
+        : undefined;
+    const page = parseInt(req.query.page as string || "1", 10);
+    const limit = parseInt(req.query.limit as string || "20", 10);
+    const offset = (page - 1) * limit;
+
+    const history = await container.persistence.aiHistoryRepository.findRecent(limit, offset, pipelineId);
+    res.status(200).json({ pipelineId, page, limit, history });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // Internal runner endpoints (protected by INTERNAL_API_KEY)
 remediationRouter.get(

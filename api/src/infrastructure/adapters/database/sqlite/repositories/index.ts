@@ -6,3 +6,6 @@ export * from "./SqliteRunnerRegistrationRepository.js";
 export * from "./SqliteStageFlakinessRepository.js";
 export * from "./SqliteWebhookDeliveryRepository.js";
 export * from "./SqliteArtifactRepository.js";
+export * from "./SqliteRemediationHistoryRepository.js";
+export * from "./SqliteAIHistoryRepository.js";
+export * from "./SqliteSettingsRepository.js";

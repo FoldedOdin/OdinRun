@@ -140,9 +140,11 @@ export function describeRepositoryContract(
           stageName: "test-stage",
           anyPatterns: ["TIMEOUT"],
           anyHintSubstrings: [],
+          stderrContains: [],
+          exitCodes: [],
         },
         action: {
-          type: "retry_stage",
+          type: "retry",
           maxAttempts: 3,
           backoffSeconds: 10,
         },

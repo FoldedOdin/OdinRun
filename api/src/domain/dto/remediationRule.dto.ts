@@ -1,17 +1,32 @@
-export type RemediationActionType = "retry_stage";
+export type RemediationActionType = "retry" | "command" | "cleanup";
 
 export interface RemediationRuleMatchDTO {
   pipelineId: string | null;
   stageName: string | null;
   anyPatterns: string[];
   anyHintSubstrings: string[];
+  stderrContains: string[];
+  exitCodes: number[];
 }
 
-export interface RemediationRuleActionDTO {
-  type: RemediationActionType;
-  maxAttempts: number;
-  backoffSeconds: number;
-}
+export type RemediationRuleActionDTO =
+  | {
+      type: "retry";
+      maxAttempts: number;
+      backoffSeconds: number;
+    }
+  | {
+      type: "command";
+      command: string;
+      maxAttempts: number;
+      backoffSeconds: number;
+    }
+  | {
+      type: "cleanup";
+      cleanupCommand: string;
+      maxAttempts: number;
+      backoffSeconds: number;
+    };
 
 export interface RemediationRuleAutoDTO {
   enabled: boolean;
@@ -30,6 +45,7 @@ export interface RemediationRuleStatsDTO {
 export interface RemediationRuleDTO {
   id: string;
   enabled: boolean;
+  priority: number;
   name: string;
   match: RemediationRuleMatchDTO;
   action: RemediationRuleActionDTO;
@@ -41,6 +57,7 @@ export interface RemediationRuleDTO {
 
 export interface CreateRemediationRuleInput {
   enabled?: boolean;
+  priority?: number;
   name: string;
   match: RemediationRuleMatchDTO;
   action: RemediationRuleActionDTO;
@@ -50,6 +67,7 @@ export interface CreateRemediationRuleInput {
 
 export interface UpdateRemediationRuleInput {
   enabled?: boolean;
+  priority?: number;
   name?: string;
   match?: Partial<RemediationRuleMatchDTO>;
   action?: Partial<RemediationRuleActionDTO>;
