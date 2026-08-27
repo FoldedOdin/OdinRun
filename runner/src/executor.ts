@@ -111,8 +111,11 @@ export async function executeQueuedRun(logger: Logger): Promise<void> {
     }, 10_000);
 
     let pipeline: PipelineDefinition = demoPipeline();
+    const rules = pipelineId ? await fetchRemediationRules(pipelineId, runLogger) : [];
+    const secrets = await fetchSecrets(runLogger);
+
     if (pipelineId && commitSha) {
-      workspacePath = await prepareWorkspace(runId, pipelineId, commitSha, runLogger);
+      workspacePath = await prepareWorkspace(runId, pipelineId, commitSha, secrets, runLogger);
       let yaml = await fetchPipelineYaml(pipelineId, commitSha, runLogger);
       if (!yaml) {
         try {
@@ -127,8 +130,6 @@ export async function executeQueuedRun(logger: Logger): Promise<void> {
       }
     }
 
-    const rules = pipelineId ? await fetchRemediationRules(pipelineId, runLogger) : [];
-    const secrets = await fetchSecrets(runLogger);
     await runPipeline(runLogger, runId, pipeline, rules, pipelineId, workspacePath, secrets);
     await setRunStatus(runId, "success");
     success = true;

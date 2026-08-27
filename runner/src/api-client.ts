@@ -239,6 +239,23 @@ export async function postStageMetrics(
   });
 }
 
+export async function remediateFailure(
+  runId: string,
+  stageName: string,
+  stageError?: string,
+  exitCode?: number,
+): Promise<{ action: "retry" | "command" | "cleanup" | "abort"; attemptNumber: number; maxAttempts: number; backoffSeconds: number; command?: string; cleanupCommand?: string; } | null> {
+  const res = await apiFetch(`/internal/runs/${runId}/stages/${encodeURIComponent(stageName)}/remediate`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ stageError, exitCode }),
+  });
+  if (!res.ok) return null;
+  const json: unknown = await res.json();
+  if (typeof json !== "object" || json === null) return null;
+  return json as { action: "retry" | "command" | "cleanup" | "abort"; attemptNumber: number; maxAttempts: number; backoffSeconds: number; command?: string; cleanupCommand?: string; };
+}
+
 // ---------------------------------------------------------------------------
 // Pipeline data fetch
 // ---------------------------------------------------------------------------

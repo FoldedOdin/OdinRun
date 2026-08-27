@@ -257,7 +257,11 @@ export async function runContainer(input: ContainerRunInput): Promise<ContainerR
     Image: input.image,
     Cmd: input.cmd,
     Tty: false,
-    Env: Object.entries(input.env).map(([k, v]) => `${k}=${v}`),
+    Env: Object.entries({
+      FORCE_COLOR: "1",
+      TERM: "xterm-256color",
+      ...input.env,
+    }).map(([k, v]) => `${k}=${v}`),
     AttachStdout: true,
     AttachStderr: true,
     HostConfig: {

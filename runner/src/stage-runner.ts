@@ -10,17 +10,17 @@
  */
 import type { Logger } from "pino";
 import type { PipelineStage } from "./types.js";
-import type { RemediationRule, DiagnosisPayload } from "./api-client.js";
+import type { RemediationRule } from "./api-client.js";
 import {
   upsertStage,
   setStageStatus,
   appendLogs,
   postStageMetrics,
   fetchDiagnosis,
-  recordRuleOutcome,
   uploadArtifacts,
   uploadCache,
   downloadCache,
+  remediateFailure,
 } from "./api-client.js";
 import { runContainer, StageTimeoutError } from "./container-runner.js";
 import { getDefaultTimeoutMs, getRunnerId } from "./config.js";
@@ -69,26 +69,7 @@ function optionalEnvNumber(name: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function ruleMatches(
-  rule: RemediationRule,
-  ctx: { pipelineId: string; stageName: string; diagnosis: DiagnosisPayload | null },
-): boolean {
-  if (!rule.enabled) return false;
-  if (rule.match.pipelineId && rule.match.pipelineId !== ctx.pipelineId) return false;
-  if (rule.match.stageName && rule.match.stageName !== ctx.stageName) return false;
 
-  if (rule.match.anyPatterns.length > 0) {
-    const patterns = new Set(ctx.diagnosis?.patterns ?? []);
-    if (!rule.match.anyPatterns.some((p) => patterns.has(p))) return false;
-  }
-
-  if (rule.match.anyHintSubstrings.length > 0) {
-    const hints = (ctx.diagnosis?.hints ?? []).join("\n");
-    if (!rule.match.anyHintSubstrings.some((s) => hints.includes(s))) return false;
-  }
-
-  return true;
-}
 
 // ---------------------------------------------------------------------------
 // Core
@@ -98,8 +79,8 @@ export async function runStage(
   logger: Logger,
   runId: string,
   stage: PipelineStage,
-  rules: RemediationRule[],
-  pipelineId: string | null,
+  _rules: RemediationRule[],
+  _pipelineId: string | null,
   workspacePath: string | null,
   secrets: Record<string, string>,
 ): Promise<void> {
@@ -113,25 +94,16 @@ export async function runStage(
 
   await upsertStage(runId, stageName, { image, command });
 
-  const applicable = pipelineId
-    ? rules.filter((r) => ruleMatches(r, { pipelineId, stageName, diagnosis: null }))
-    : rules.filter(
-        (r) => r.enabled && (r.match.stageName === null || r.match.stageName === stageName),
-      );
-
-  const retryRule = applicable[0] ?? null;
-  const maxAttempts = retryRule
-    ? Math.min(5, Math.max(1, Math.floor(retryRule.action.maxAttempts)))
-    : 1;
-  const backoffSeconds = retryRule
-    ? Math.min(120, Math.max(0, Math.floor(retryRule.action.backoffSeconds)))
-    : 0;
+  // We will loop forever here; remediation loop handles breaking out when max attempts are reached
+  let attempt = 1;
+  let maxAttempts = 1; // updated by remediation loop
+  let backoffSeconds = 0; // updated by remediation loop
 
   // Resolve timeout: stage-level → env default → null (no timeout)
   const timeoutMs =
     stage.timeout_minutes != null ? stage.timeout_minutes * 60_000 : getDefaultTimeoutMs();
 
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+  while (true) {
     await setStageStatus(runId, stageName, "running");
     eventBus.publish({
       id: randomUUID(),
@@ -148,9 +120,6 @@ export async function runStage(
         stageName,
         `\n[pipelineos] remediation: retry attempt ${String(attempt)}/${String(maxAttempts)}\n`,
       );
-    }
-    if (retryRule && attempt === 2) {
-      await recordRuleOutcome(retryRule.id, "attempt", logger);
     }
 
     if (attempt === 1 && workspacePath && stage.cache) {
@@ -253,10 +222,6 @@ export async function runStage(
         },
       });
 
-      if (retryRule && attempt > 1) {
-        await recordRuleOutcome(retryRule.id, "save", logger);
-      }
-
       if (workspacePath) {
         if (stage.artifacts && stage.artifacts.length > 0) {
           await uploadArtifacts(runId, stageName, stage.artifacts, workspacePath, logger);
@@ -297,14 +262,45 @@ export async function runStage(
     });
 
     const diagnosis = await fetchDiagnosis(runId, stageName);
-    if (pipelineId && retryRule && !ruleMatches(retryRule, { pipelineId, stageName, diagnosis })) {
-      throw new Error(`stage ${stageName} failed with exit code ${String(result.statusCode)}`);
+    if (diagnosis?.summary) {
+      await appendLogs(runId, stageName, `[pipelineos] diagnosis: ${diagnosis.summary}\n`);
     }
 
-    if (attempt < maxAttempts) {
-      if (diagnosis?.summary) {
-        await appendLogs(runId, stageName, `[pipelineos] diagnosis: ${diagnosis.summary}\n`);
+    // Call remediation endpoint
+    const remediation = await remediateFailure(
+      runId, 
+      stageName, 
+      diagnosis?.summary || "Unknown error", // We send the diagnosis summary as a basic error summary, or we could pass stderr.
+      result.statusCode
+    );
+
+    if (remediation && remediation.action !== "abort") {
+      maxAttempts = remediation.maxAttempts;
+      backoffSeconds = remediation.backoffSeconds;
+      attempt = remediation.attemptNumber;
+
+      if (remediation.action === "command" && remediation.command && workspacePath) {
+        await appendLogs(runId, stageName, `[pipelineos] remediation: running command: ${remediation.command}\n`);
+        try {
+          const { execSync } = await import("node:child_process");
+          const out = execSync(`sh -lc ${JSON.stringify(remediation.command)}`, { cwd: workspacePath });
+          await appendLogs(runId, stageName, `[pipelineos] remediation command output:\n${out.toString()}\n`);
+        } catch (e: any) {
+          await appendLogs(runId, stageName, `[pipelineos] remediation command failed: ${e.message}\n`);
+        }
       }
+
+      if (remediation.action === "cleanup" && remediation.cleanupCommand && workspacePath) {
+        await appendLogs(runId, stageName, `[pipelineos] remediation: running cleanup command: ${remediation.cleanupCommand}\n`);
+        try {
+          const { execSync } = await import("node:child_process");
+          const out = execSync(`sh -lc ${JSON.stringify(remediation.cleanupCommand)}`, { cwd: workspacePath });
+          await appendLogs(runId, stageName, `[pipelineos] remediation cleanup command output:\n${out.toString()}\n`);
+        } catch (e: any) {
+          await appendLogs(runId, stageName, `[pipelineos] remediation cleanup command failed: ${e.message}\n`);
+        }
+      }
+
       if (backoffSeconds > 0) {
         await appendLogs(
           runId,
@@ -316,9 +312,6 @@ export async function runStage(
       continue;
     }
 
-    if (retryRule && attempt > 1) {
-      await recordRuleOutcome(retryRule.id, "failure", logger);
-    }
     throw new Error(`stage ${stageName} failed with exit code ${String(result.statusCode)}`);
   }
 }

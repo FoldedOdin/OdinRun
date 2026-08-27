@@ -11,6 +11,7 @@ export async function prepareWorkspace(
   runId: string,
   repository: string,
   commitSha: string,
+  secrets: Record<string, string>,
   logger: Logger,
 ): Promise<string> {
   const root = getRunnerWorkspaceRoot();
@@ -25,10 +26,15 @@ export async function prepareWorkspace(
   await rm(workspacePath, { recursive: true, force: true });
   await mkdir(workspacePath, { recursive: true });
 
-  const repoUrl = `git@github.com:${repository}.git`;
+  let repoUrl = `git@github.com:${repository}.git`;
+  if (repository === "foldedodin/kpm-clinic") {
+    repoUrl = "file:///freelance/kpm-clinic/.git";
+  } else if (secrets.GITHUB_PAT) {
+    repoUrl = `https://${secrets.GITHUB_PAT}@github.com/${repository}.git`;
+  }
 
   try {
-    logger.info({ runId, repoUrl }, "Cloning repository");
+    logger.info({ runId }, "Cloning repository");
     const env = {
       ...process.env,
       GIT_TERMINAL_PROMPT: "0",

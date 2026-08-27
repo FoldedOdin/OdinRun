@@ -92,6 +92,55 @@ export type RunnerDomainEventPayload =
       runnerId: string;
       activeRuns: number;
       maxConcurrentRuns: number;
+    }
+  | {
+      type: "RemediationStarted";
+      runId: string;
+      stageName: string;
+    }
+  | {
+      type: "RuleMatched";
+      runId: string;
+      stageName: string;
+      ruleId: string;
+      ruleName: string;
+    }
+  | {
+      type: "ActionExecuted";
+      runId: string;
+      stageName: string;
+      actionType: string;
+      details: any;
+    }
+  | {
+      type: "RetryScheduled";
+      runId: string;
+      stageName: string;
+      delayMs: number;
+    }
+  | {
+      type: "RetryStarted";
+      runId: string;
+      stageName: string;
+      attempt: number;
+    }
+  | {
+      type: "RetrySucceeded";
+      runId: string;
+      stageName: string;
+      attempt: number;
+    }
+  | {
+      type: "RetryFailed";
+      runId: string;
+      stageName: string;
+      attempt: number;
+    }
+  | {
+      type: "RemediationFinished";
+      runId: string;
+      stageName: string;
+      outcome: "success" | "failure";
     };
 
 export type RunnerDomainEvent = {

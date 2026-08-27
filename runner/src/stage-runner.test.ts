@@ -38,6 +38,7 @@ describe("runStage — success path", () => {
       setStageStatus,
       appendLogs: vi.fn().mockResolvedValue(undefined),
       postStageMetrics: vi.fn().mockResolvedValue(undefined),
+      remediateFailure: vi.fn().mockResolvedValue({ action: null }),
       fetchDiagnosis: vi.fn().mockResolvedValue(null),
       recordRuleOutcome: vi.fn(),
       uploadArtifacts: vi.fn(),
@@ -77,6 +78,7 @@ describe("runStage — failure path (no retry rules)", () => {
       setStageStatus,
       appendLogs: vi.fn().mockResolvedValue(undefined),
       postStageMetrics: vi.fn().mockResolvedValue(undefined),
+      remediateFailure: vi.fn().mockResolvedValue({ action: null }),
       fetchDiagnosis: vi.fn().mockResolvedValue(null),
       recordRuleOutcome: vi.fn(),
       uploadArtifacts: vi.fn(),
@@ -120,6 +122,19 @@ describe("runStage — retry until success", () => {
       setStageStatus,
       appendLogs: vi.fn().mockResolvedValue(undefined),
       postStageMetrics: vi.fn().mockResolvedValue(undefined),
+      remediateFailure: vi.fn().mockImplementation(async () => {
+        if (callCount < 2) {
+          return {
+            action: {
+              ruleId: "rule-1",
+              type: "retry",
+              maxAttempts: 3,
+              backoffSeconds: 0,
+            }
+          };
+        }
+        return { action: null };
+      }),
       fetchDiagnosis: vi.fn().mockResolvedValue(null),
       recordRuleOutcome,
       uploadArtifacts: vi.fn(),
@@ -151,8 +166,8 @@ describe("runStage — retry until success", () => {
       id: "rule-1",
       enabled: true,
       name: "retry",
-      match: { pipelineId: null, stageName: null, anyPatterns: [], anyHintSubstrings: [] },
-      action: { type: "retry_stage" as const, maxAttempts: 3, backoffSeconds: 0 },
+      match: { pipelineId: null, stageName: null, anyPatterns: [], anyHintSubstrings: [], stderrContains: [], exitCodes: [] },
+      action: { type: "retry" as const, maxAttempts: 3, backoffSeconds: 0 },
     };
 
     await runStage(noLogger, "run-3", baseStage, [retryRule], "pipe-1", null, {});
@@ -176,6 +191,16 @@ describe("runStage — max retries exceeded", () => {
       setStageStatus,
       appendLogs: vi.fn().mockResolvedValue(undefined),
       postStageMetrics: vi.fn().mockResolvedValue(undefined),
+      remediateFailure: vi.fn().mockImplementation(async () => {
+        return {
+          action: {
+            ruleId: "rule-2",
+            type: "retry",
+            maxAttempts: 2,
+            backoffSeconds: 0,
+          }
+        };
+      }),
       fetchDiagnosis: vi.fn().mockResolvedValue(null),
       recordRuleOutcome: vi.fn().mockResolvedValue(undefined),
       uploadArtifacts: vi.fn(),
@@ -204,8 +229,8 @@ describe("runStage — max retries exceeded", () => {
       id: "rule-2",
       enabled: true,
       name: "retry",
-      match: { pipelineId: null, stageName: null, anyPatterns: [], anyHintSubstrings: [] },
-      action: { type: "retry_stage" as const, maxAttempts: 2, backoffSeconds: 0 },
+      match: { pipelineId: null, stageName: null, anyPatterns: [], anyHintSubstrings: [], stderrContains: [], exitCodes: [] },
+      action: { type: "retry" as const, maxAttempts: 2, backoffSeconds: 0 },
     };
 
     await expect(
@@ -228,6 +253,7 @@ describe("runStage — timeout", () => {
       setStageStatus: vi.fn().mockResolvedValue(undefined),
       appendLogs: vi.fn().mockResolvedValue(undefined),
       postStageMetrics: vi.fn().mockResolvedValue(undefined),
+      remediateFailure: vi.fn().mockResolvedValue({ action: null }),
       fetchDiagnosis: vi.fn().mockResolvedValue(null),
       recordRuleOutcome: vi.fn(),
       uploadArtifacts: vi.fn(),
@@ -262,6 +288,7 @@ describe("runStage — secret scrubbing", () => {
       setStageStatus: vi.fn().mockResolvedValue(undefined),
       appendLogs,
       postStageMetrics: vi.fn().mockResolvedValue(undefined),
+      remediateFailure: vi.fn().mockResolvedValue({ action: null }),
       fetchDiagnosis: vi.fn().mockResolvedValue(null),
       recordRuleOutcome: vi.fn(),
       uploadArtifacts: vi.fn(),

@@ -29,7 +29,7 @@ const dummyLogger = {
 describe("Workspace management", () => {
   it("generates a secure workspace path and rejects traversal", async () => {
     try {
-      await prepareWorkspace("../traversal", "owner/repo", "sha123", dummyLogger);
+      await prepareWorkspace("../traversal", "owner/repo", "sha123", {}, dummyLogger);
       expect.fail("Should have rejected path traversal");
     } catch (err) {
       expect((err as Error).message).toMatch(/Invalid workspace path generated/);
