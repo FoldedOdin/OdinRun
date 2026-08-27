@@ -1,0 +1,40 @@
+name: Security Analysis (Phase 8)
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  schedule:
+    - cron: '0 0 * * 0' # Weekly scan
+
+jobs:
+  trivy:
+    name: Vulnerability Scan (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+
+      - name: Run Trivy FS Scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          ignore-unfixed: true
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+
+  npm-audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+
+      - name: Audit API Dependencies
+        run: cd api && npm audit --audit-level=high || true
+
+      - name: Audit Runner Dependencies
+        run: cd runner && npm audit --audit-level=high || true
+
+      - name: Audit Frontend Dependencies
+        run: cd frontend && npm audit --audit-level=high || true

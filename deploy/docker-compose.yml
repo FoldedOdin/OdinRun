@@ -41,6 +41,8 @@ services:
       - ./api:/app:z
       - /app/node_modules
       - pipeline_data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   runner:
     restart: unless-stopped
@@ -60,6 +62,9 @@ services:
       - ./runner:/app:z
       - /app/node_modules
       - /run/user/1000/ssh-agent.socket:/run/user/1000/ssh-agent.socket:z
+      - /home/foldedodin/Storage/Projects/Freelance:/freelance:z
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   frontend:
     restart: unless-stopped

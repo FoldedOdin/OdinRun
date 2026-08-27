@@ -56,7 +56,7 @@ async function main() {
   const seedRes = await fetch(`${apiBase}/internal/seed/pipelines`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-internal-api-key': internalApiKey },
-    body: JSON.stringify({ pipelineId, rawYaml })
+    body: JSON.stringify({ pipelineId, rawYaml, refSha: commitSha })
   });
 
   if (!seedRes.ok) {

@@ -15,11 +15,13 @@ test:
 	cd api && npm test
 	cd runner && npm test
 	cd frontend && npm test
+	cd cli && npm test
 
 lint:
 	cd api && npm run lint
 	cd runner && npm run lint
 	cd frontend && npm run lint
+	cd cli && npm run lint
 
 seed:
 	cd scripts && npm install && npx tsx seed.ts
