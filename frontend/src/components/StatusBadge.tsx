@@ -1,13 +1,14 @@
 import type { ReactElement } from "react";
+import { CheckCircle2, XCircle, Clock, Loader2, MinusCircle } from "lucide-react";
 
 type RunStatus = "queued" | "running" | "success" | "failed" | "cancelled";
 
-const styles: Record<RunStatus, string> = {
-  queued: "bg-slate-700 text-slate-100",
-  running: "bg-blue-600 text-white animate-pulse",
-  success: "bg-emerald-600 text-white",
-  failed: "bg-red-600 text-white",
-  cancelled: "bg-amber-600 text-white",
+const styles: Record<RunStatus, { bg: string, text: string, icon: ReactElement }> = {
+  queued: { bg: "bg-slate-100", text: "text-slate-600", icon: <Clock className="w-3.5 h-3.5 mr-1" /> },
+  running: { bg: "bg-storm-100", text: "text-storm-700", icon: <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> },
+  success: { bg: "bg-emerald-50", text: "text-emerald-700", icon: <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> },
+  failed: { bg: "bg-rose-50", text: "text-rose-700", icon: <XCircle className="w-3.5 h-3.5 mr-1" /> },
+  cancelled: { bg: "bg-amber-50", text: "text-amber-700", icon: <MinusCircle className="w-3.5 h-3.5 mr-1" /> },
 };
 
 export interface StatusBadgeProps {
@@ -15,12 +16,13 @@ export interface StatusBadgeProps {
 }
 
 export default function StatusBadge({ status }: StatusBadgeProps): ReactElement {
-  const className = styles[status];
+  const config = styles[status];
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${className}`}
+      className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium border border-black/5 ${config.bg} ${config.text}`}
     >
-      {status}
+      {config.icon}
+      {status.charAt(0).toUpperCase() + status.slice(1)}
     </span>
   );
 }

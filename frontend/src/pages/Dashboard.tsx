@@ -2,6 +2,8 @@ import type { ReactElement } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { apiGetJson } from "../api/client";
+import { PipelineExecutionDashboard } from "../components/PipelineExecutionDashboard";
+import { Activity, Database, Server } from "lucide-react";
 
 interface FlakinessScore {
   stageName: string;
@@ -27,11 +29,11 @@ interface StageCostAggregate {
 }
 
 function heatmapColor(score: number | null): string {
-  if (score === null) return "bg-slate-800/60";
+  if (score === null) return "bg-slate-100";
   const s = Math.max(0, Math.min(1, score));
-  if (s < 0.15) return "bg-emerald-900/70";
-  if (s < 0.35) return "bg-amber-900/60";
-  return "bg-rose-900/80";
+  if (s < 0.15) return "bg-emerald-200";
+  if (s < 0.35) return "bg-amber-200";
+  return "bg-rose-300";
 }
 
 export default function Dashboard(): ReactElement {
@@ -202,41 +204,49 @@ export default function Dashboard(): ReactElement {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-white">Intelligence dashboard</h2>
-          <p className="text-sm text-slate-400">
+          <h2 className="text-2xl font-semibold text-slate-900 tracking-tight">Intelligence Dashboard</h2>
+          <p className="text-sm text-slate-500 mt-1">
             Flakiness scores, heatmap (per stage × day), and run failure trends.
           </p>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3">
           {health && (
-            <div className="flex items-center gap-3 rounded-md border border-slate-700 bg-slate-900/50 px-3 py-1.5 text-xs text-slate-300">
-              <span className="font-semibold text-slate-100">System Health:</span>
-              <span
-                className={`flex items-center gap-1 ${health.services.api === "up" ? "text-emerald-400" : "text-rose-400"}`}
-              >
-                <span
-                  className={`h-2 w-2 rounded-full ${health.services.api === "up" ? "bg-emerald-500" : "bg-rose-500"}`}
-                />{" "}
-                API
+            <div className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm shadow-sm">
+              <span className="font-semibold text-slate-700 flex items-center gap-2">
+                <Activity className="w-4 h-4 text-storm-500" />
+                Status
               </span>
-              <span
-                className={`flex items-center gap-1 ${health.services.mongo === "up" ? "text-emerald-400" : "text-rose-400"}`}
-              >
+              <div className="flex items-center gap-3">
                 <span
-                  className={`h-2 w-2 rounded-full ${health.services.mongo === "up" ? "bg-emerald-500" : "bg-rose-500"}`}
-                />{" "}
-                Mongo
-              </span>
+                  className={`flex items-center gap-1.5 ${health.services.api === "up" ? "text-emerald-700" : "text-rose-700"}`}
+                >
+                  <Server className="w-4 h-4" />
+                  API
+                  <span
+                    className={`h-2 w-2 rounded-full ${health.services.api === "up" ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" : "bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]"}`}
+                  />
+                </span>
+                <span className="w-px h-4 bg-slate-200"></span>
+                <span
+                  className={`flex items-center gap-1.5 ${health.services.mongo === "up" ? "text-emerald-700" : "text-rose-700"}`}
+                >
+                  <Database className="w-4 h-4" />
+                  DB
+                  <span
+                    className={`h-2 w-2 rounded-full ${health.services.mongo === "up" ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" : "bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]"}`}
+                  />
+                </span>
+              </div>
             </div>
           )}
           <Link
-            className="rounded-md border border-slate-700 px-3 py-1.5 text-sm text-white hover:bg-slate-800"
+            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400"
             to="/runners"
           >
             Runners
           </Link>
           <Link
-            className="rounded-md border border-slate-700 px-3 py-1.5 text-sm text-white hover:bg-slate-800"
+            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400"
             to="/runs"
           >
             Runs
@@ -244,15 +254,17 @@ export default function Dashboard(): ReactElement {
         </div>
       </div>
 
-      <div className="rounded-lg border border-slate-800 bg-slate-950/40 p-4">
-        <label className="block text-sm font-medium text-slate-300" htmlFor="pipelineId">
+      <PipelineExecutionDashboard />
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <label className="block text-sm font-medium text-slate-700" htmlFor="pipelineId">
           Pipeline ID
         </label>
-        <div className="mt-2 flex flex-wrap gap-2">
+        <div className="mt-2 flex flex-wrap gap-3">
           <input
             id="pipelineId"
             list="pipelines-list"
-            className="min-w-[260px] flex-1 rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+            className="min-w-[260px] flex-1 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 transition-shadow"
             placeholder="e.g. owner/repo"
             defaultValue={pipelineId}
             onKeyDown={(e) => {
@@ -269,7 +281,7 @@ export default function Dashboard(): ReactElement {
           </datalist>
           <button
             type="button"
-            className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500"
+            className="rounded-lg bg-storm-600 px-5 py-2 text-sm font-medium text-white hover:bg-storm-700 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 focus-visible:ring-offset-2"
             onClick={() => {
               const el = document.getElementById("pipelineId") as HTMLInputElement | null;
               const v = el?.value.trim() ?? "";
@@ -282,45 +294,47 @@ export default function Dashboard(): ReactElement {
       </div>
 
       {error !== undefined ? (
-        <div className="rounded-lg border border-amber-800 bg-amber-950/40 p-4 text-sm text-amber-100">
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
           {error}
         </div>
       ) : null}
 
       {pipelineId === "" ? (
-        <p className="text-sm text-slate-500">Enter a pipeline id to load flakiness and heatmap.</p>
+        <p className="text-sm text-slate-500 bg-slate-50 rounded-xl p-4 border border-slate-200">
+          Enter a pipeline id to load flakiness and heatmap.
+        </p>
       ) : (
         <>
-          <section className="space-y-3">
-            <h3 className="text-sm font-semibold text-slate-200">Rolling window flakiness</h3>
+          <section className="space-y-4">
+            <h3 className="text-lg font-semibold text-slate-900 tracking-tight">Rolling Window Flakiness</h3>
             {flakiness === undefined ? (
               <p className="text-sm text-slate-500">Loading…</p>
             ) : flakiness.length === 0 ? (
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-slate-500 bg-slate-50 rounded-xl p-4 border border-slate-200">
                 No stage outcomes yet. Complete runs to populate scores.
               </p>
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-slate-800">
-                <table className="min-w-full text-left text-sm text-slate-200">
-                  <thead className="bg-slate-900/80 text-xs uppercase text-slate-500">
+              <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <table className="min-w-full text-left text-sm text-slate-700">
+                  <thead className="bg-slate-50 text-xs uppercase text-slate-500 font-medium">
                     <tr>
-                      <th className="px-3 py-2">Stage</th>
-                      <th className="px-3 py-2">Window</th>
-                      <th className="px-3 py-2">Pass / fail</th>
-                      <th className="px-3 py-2">Flake score</th>
+                      <th className="px-5 py-3">Stage</th>
+                      <th className="px-5 py-3">Window</th>
+                      <th className="px-5 py-3">Pass / fail</th>
+                      <th className="px-5 py-3">Flake score</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-slate-100">
                     {flakiness.map((row) => (
-                      <tr key={row.stageName} className="border-t border-slate-800">
-                        <td className="px-3 py-2 font-mono text-white">{row.stageName}</td>
-                        <td className="px-3 py-2 font-mono text-slate-400">
+                      <tr key={row.stageName} className="hover:bg-slate-50/50 transition-colors">
+                        <td className="px-5 py-3 font-mono text-slate-900 font-medium">{row.stageName}</td>
+                        <td className="px-5 py-3 font-mono text-slate-600">
                           {String(row.windowSize)}
                         </td>
-                        <td className="px-3 py-2 font-mono text-slate-400">
+                        <td className="px-5 py-3 font-mono text-slate-600">
                           {String(row.passes)} / {String(row.fails)}
                         </td>
-                        <td className="px-3 py-2 font-mono text-amber-200">
+                        <td className="px-5 py-3 font-mono text-storm-600 font-medium">
                           {row.flakeScore.toFixed(3)}
                         </td>
                       </tr>
@@ -331,22 +345,24 @@ export default function Dashboard(): ReactElement {
             )}
           </section>
 
-          <section className="space-y-3">
-            <h3 className="text-sm font-semibold text-slate-200">Heatmap (7 days, UTC)</h3>
+          <section className="space-y-4">
+            <h3 className="text-lg font-semibold text-slate-900 tracking-tight">Heatmap (7 days, UTC)</h3>
             {heatmapStages.length === 0 ? (
-              <p className="text-sm text-slate-500">No heatmap rows yet.</p>
+              <p className="text-sm text-slate-500 bg-slate-50 rounded-xl p-4 border border-slate-200">
+                No heatmap rows yet.
+              </p>
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-slate-800">
+              <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <table className="min-w-full border-collapse text-xs">
                   <thead>
                     <tr>
-                      <th className="sticky left-0 z-10 border-b border-slate-800 bg-slate-950 px-2 py-2 text-left text-slate-400">
+                      <th className="sticky left-0 z-10 border-b border-slate-200 bg-slate-50 px-4 py-3 text-left text-slate-500 font-medium uppercase tracking-wider">
                         Stage
                       </th>
                       {heatmapDays.map((d) => (
                         <th
                           key={d}
-                          className="border-b border-slate-800 px-1 py-2 text-center text-slate-500"
+                          className="border-b border-slate-200 px-2 py-3 text-center text-slate-500 font-medium"
                         >
                           {d.slice(5)}
                         </th>
@@ -356,16 +372,16 @@ export default function Dashboard(): ReactElement {
                   <tbody>
                     {heatmapStages.map((row) => (
                       <tr key={row.stageName}>
-                        <td className="sticky left-0 z-10 border-t border-slate-800 bg-slate-950 px-2 py-1 font-mono text-slate-200">
+                        <td className="sticky left-0 z-10 border-t border-slate-100 bg-white px-4 py-2 font-mono text-slate-700 font-medium shadow-[1px_0_0_rgba(226,232,240,1)]">
                           {row.stageName}
                         </td>
                         {row.cells.map((cell, i) => (
                           <td
                             key={`${row.stageName}-${heatmapDays[i] ?? i}`}
-                            className="border-t border-slate-800 p-0.5"
+                            className="border-t border-slate-100 p-1"
                           >
                             <div
-                              className={`h-8 w-8 rounded ${heatmapColor(cell)}`}
+                              className={`h-8 w-8 rounded-md mx-auto ${heatmapColor(cell)}`}
                               title={cell === null ? "no data" : `flake ${cell.toFixed(2)}`}
                             />
                           </td>
@@ -384,24 +400,26 @@ export default function Dashboard(): ReactElement {
         </>
       )}
 
-      <section className="space-y-3">
-        <h3 className="text-sm font-semibold text-slate-200">
+      <section className="space-y-4">
+        <h3 className="text-lg font-semibold text-slate-900 tracking-tight">
           Failure trend (all pipelines, last 14 days)
         </h3>
         {trend.length === 0 ? (
-          <p className="text-sm text-slate-500">No completed runs in range.</p>
+          <p className="text-sm text-slate-500 bg-slate-50 rounded-xl p-4 border border-slate-200">
+            No completed runs in range.
+          </p>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-3 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
             {trend.map((p) => {
               const w = maxFailed > 0 ? Math.round((p.failedRuns / maxFailed) * 100) : 0;
               return (
-                <div key={p.day} className="flex items-center gap-3 text-sm">
-                  <div className="w-24 shrink-0 font-mono text-slate-400">{p.day}</div>
-                  <div className="h-4 flex-1 overflow-hidden rounded bg-slate-800">
-                    <div className="h-full bg-rose-600/90" style={{ width: `${String(w)}%` }} />
+                <div key={p.day} className="flex items-center gap-4 text-sm">
+                  <div className="w-24 shrink-0 font-mono text-slate-600 font-medium">{p.day}</div>
+                  <div className="h-3 flex-1 overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-full bg-rose-400 rounded-full" style={{ width: `${String(w)}%` }} />
                   </div>
-                  <div className="w-24 shrink-0 text-right text-slate-400">
-                    {String(p.failedRuns)} failed / {String(p.totalRuns)}
+                  <div className="w-24 shrink-0 text-right text-slate-500">
+                    <span className="text-rose-600 font-medium">{String(p.failedRuns)}</span> / {String(p.totalRuns)}
                   </div>
                 </div>
               );
@@ -411,38 +429,38 @@ export default function Dashboard(): ReactElement {
       </section>
 
       {pipelineId !== "" ? (
-        <section className="space-y-3">
-          <h3 className="text-sm font-semibold text-slate-200">Top stage cost (last 14 days)</h3>
+        <section className="space-y-4">
+          <h3 className="text-lg font-semibold text-slate-900 tracking-tight">Top stage cost (last 14 days)</h3>
           {stageCosts === undefined ? (
             <p className="text-sm text-slate-500">Loading…</p>
           ) : stageCosts.length === 0 ? (
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-500 bg-slate-50 rounded-xl p-4 border border-slate-200">
               No cost metrics recorded yet. Run pipelines to populate stage costs.
             </p>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-slate-800">
-              <table className="min-w-full text-left text-sm text-slate-200">
-                <thead className="bg-slate-900/80 text-xs uppercase text-slate-500">
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <table className="min-w-full text-left text-sm text-slate-700">
+                <thead className="bg-slate-50 text-xs uppercase text-slate-500 font-medium">
                   <tr>
-                    <th className="px-3 py-2">Stage</th>
-                    <th className="px-3 py-2">Runs</th>
-                    <th className="px-3 py-2">Total</th>
-                    <th className="px-3 py-2">Avg</th>
-                    <th className="px-3 py-2">Max</th>
+                    <th className="px-5 py-3">Stage</th>
+                    <th className="px-5 py-3">Runs</th>
+                    <th className="px-5 py-3">Total</th>
+                    <th className="px-5 py-3">Avg</th>
+                    <th className="px-5 py-3">Max</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-slate-100">
                   {stageCosts.map((row) => (
-                    <tr key={row.stageName} className="border-t border-slate-800">
-                      <td className="px-3 py-2 font-mono text-white">{row.stageName}</td>
-                      <td className="px-3 py-2 font-mono text-slate-400">{String(row.runs)}</td>
-                      <td className="px-3 py-2 font-mono text-amber-200">
+                    <tr key={row.stageName} className="hover:bg-slate-50/50 transition-colors">
+                      <td className="px-5 py-3 font-mono text-slate-900 font-medium">{row.stageName}</td>
+                      <td className="px-5 py-3 font-mono text-slate-600">{String(row.runs)}</td>
+                      <td className="px-5 py-3 font-mono text-storm-600 font-medium">
                         ${row.totalCostUsd.toFixed(4)}
                       </td>
-                      <td className="px-3 py-2 font-mono text-slate-300">
+                      <td className="px-5 py-3 font-mono text-slate-600">
                         ${row.avgCostUsd.toFixed(4)}
                       </td>
-                      <td className="px-3 py-2 font-mono text-slate-300">
+                      <td className="px-5 py-3 font-mono text-slate-600">
                         ${row.maxCostUsd.toFixed(4)}
                       </td>
                     </tr>

@@ -49,32 +49,32 @@ export default function RunnersList(): ReactElement {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h2 className="text-2xl font-bold tracking-tight text-slate-100">Runners</h2>
-        <p className="text-slate-400">Manage active pipeline execution environments.</p>
+        <h2 className="text-2xl font-bold tracking-tight text-slate-900">Runners</h2>
+        <p className="text-sm text-slate-500 mt-1">Manage active pipeline execution environments.</p>
       </div>
 
       {error && (
-        <div className="rounded-md bg-red-500/10 p-4 text-red-400 border border-red-500/20">
-          <p className="text-sm">{error}</p>
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+          <p>{error}</p>
         </div>
       )}
 
-      <div className="overflow-hidden rounded-md border border-slate-800 bg-slate-900/50">
-        <table className="w-full text-left text-sm text-slate-300">
-          <thead className="bg-slate-800/50 text-xs uppercase text-slate-400 border-b border-slate-800">
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <table className="min-w-full text-left text-sm text-slate-700">
+          <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-500 border-b border-slate-200">
             <tr>
-              <th className="px-4 py-3">Runner ID</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Load</th>
-              <th className="px-4 py-3">Last Heartbeat</th>
-              <th className="px-4 py-3">Version</th>
-              <th className="px-4 py-3">Host</th>
+              <th className="px-5 py-4">Runner ID</th>
+              <th className="px-5 py-4">Status</th>
+              <th className="px-5 py-4">Load</th>
+              <th className="px-5 py-4">Last Heartbeat</th>
+              <th className="px-5 py-4">Version</th>
+              <th className="px-5 py-4">Host</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/50">
+          <tbody className="divide-y divide-slate-100">
             {runners.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
+                <td colSpan={6} className="px-5 py-8 text-center text-slate-500 bg-slate-50/50">
                   No runners registered. Start a runner to see it here.
                 </td>
               </tr>
@@ -86,47 +86,47 @@ export default function RunnersList(): ReactElement {
                 const displayStatus = r.isStale ? "offline" : r.status;
 
                 return (
-                  <tr key={r.id || r._id} className="hover:bg-slate-800/30 transition-colors">
-                    <td className="px-4 py-3 font-medium text-slate-200">{r.runnerId}</td>
-                    <td className="px-4 py-3">
+                  <tr key={r.id || r._id} className="hover:bg-slate-50/50 transition-colors">
+                    <td className="px-5 py-4 font-semibold text-slate-900">{r.runnerId}</td>
+                    <td className="px-5 py-4">
                       {displayStatus === "online" ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-400 ring-1 ring-inset ring-emerald-500/20">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                        <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 border border-emerald-200">
+                          <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
                           Online
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-500/10 px-2 py-0.5 text-xs font-medium text-slate-400 ring-1 ring-inset ring-slate-500/20">
-                          <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
+                        <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 border border-slate-200">
+                          <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-slate-400"></span>
                           Offline
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-5 py-4">
                       {r.maxConcurrentRuns ? (
                         <div className="flex items-center gap-2">
-                          <div className="h-2 w-16 overflow-hidden rounded-full bg-slate-800">
+                          <div className="h-2 w-16 overflow-hidden rounded-full bg-slate-100">
                             <div
-                              className="h-full bg-blue-500"
+                              className="h-full bg-storm-500 rounded-full"
                               style={{
                                 width: `${String(Math.min(100, Math.max(0, ((r.activeRuns ?? 0) / r.maxConcurrentRuns) * 100)))}%`,
                               }}
                             />
                           </div>
-                          <span className="text-xs text-slate-400">
-                            {r.activeRuns ?? 0} / {r.maxConcurrentRuns}
+                          <span className="text-xs font-medium text-slate-500 font-mono">
+                            {r.activeRuns ?? 0}/{r.maxConcurrentRuns}
                           </span>
                         </div>
                       ) : (
-                        <span className="text-slate-500">—</span>
+                        <span className="text-slate-400">—</span>
                       )}
                     </td>
-                    <td className="px-4 py-3">{heartbeat.toLocaleString()}</td>
-                    <td className="px-4 py-3 text-slate-400">{r.version ?? "—"}</td>
-                    <td className="px-4 py-3 text-slate-400">
+                    <td className="px-5 py-4 text-slate-600 text-xs font-medium">{heartbeat.toLocaleString()}</td>
+                    <td className="px-5 py-4 text-slate-600 font-mono text-xs font-medium">{r.version ?? "—"}</td>
+                    <td className="px-5 py-4 text-slate-600 font-medium">
                       {r.hostname ? (
                         <span className="flex items-center gap-1">
                           {r.hostname}
-                          {r.platform && <span className="text-xs">({r.platform})</span>}
+                          {r.platform && <span className="text-xs text-slate-400">({r.platform})</span>}
                         </span>
                       ) : (
                         "—"

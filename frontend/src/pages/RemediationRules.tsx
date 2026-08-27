@@ -13,7 +13,7 @@ interface Rule {
     anyPatterns: string[];
     anyHintSubstrings: string[];
   };
-  action: { type: "retry_stage"; maxAttempts: number; backoffSeconds: number };
+  action: { type: "retry" | "retry_stage" | "command" | "cleanup"; maxAttempts: number; backoffSeconds: number };
   auto: { enabled: boolean; minAttempts: number; disableBelowSuccessRate: number };
   stats: { attempts: number; saves: number; failures: number; successRate: number };
 }
@@ -57,9 +57,9 @@ function parseRules(payload: unknown): Rule[] {
       typeof o.auto === "object" && o.auto !== null ? (o.auto as Record<string, unknown>) : {};
     const statsRaw =
       typeof o.stats === "object" && o.stats !== null ? (o.stats as Record<string, unknown>) : {};
-    if (actionRaw?.type !== "retry_stage") continue;
-    const maxAttempts = asNumber(actionRaw.maxAttempts) ?? 1;
-    const backoffSeconds = asNumber(actionRaw.backoffSeconds) ?? 0;
+    const maxAttempts = asNumber(actionRaw?.maxAttempts) ?? 1;
+    const backoffSeconds = asNumber(actionRaw?.backoffSeconds) ?? 0;
+    const actionType = (actionRaw?.type as any) ?? "retry";
     out.push({
       id,
       enabled,
@@ -71,7 +71,7 @@ function parseRules(payload: unknown): Rule[] {
         anyHintSubstrings: asStringArray(matchRaw.anyHintSubstrings),
       },
       action: {
-        type: "retry_stage",
+        type: actionType,
         maxAttempts,
         backoffSeconds,
       },
@@ -132,30 +132,82 @@ export default function RemediationRules(): ReactElement {
     );
   }, [rules]);
 
+  // Calculated metrics
+  const summaryMetrics = useMemo(() => {
+    if (!rules || rules.length === 0) {
+      return { total: 0, active: 0, isolated: 0, avgSuccessRate: 0 };
+    }
+    const total = rules.length;
+    const active = rules.filter((r) => r.enabled).length;
+    const isolated = rules.filter(
+      (r) =>
+        !r.enabled &&
+        r.auto.enabled &&
+        r.stats.attempts >= r.auto.minAttempts &&
+        r.stats.successRate < r.auto.disableBelowSuccessRate,
+    ).length;
+    const totalAttempts = rules.reduce((acc, r) => acc + r.stats.attempts, 0);
+    const totalSaves = rules.reduce((acc, r) => acc + r.stats.saves, 0);
+    const avgSuccessRate = totalAttempts > 0 ? (totalSaves / totalAttempts) * 100 : 0;
+    return { total, active, isolated, avgSuccessRate };
+  }, [rules]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-white">Remediation rules</h2>
-          <p className="text-sm text-slate-400">Manage automated retries and resolutions.</p>
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900">Remediation Rules</h2>
+          <p className="text-sm text-slate-500 mt-1">
+            Track historical success rates and isolate ineffective auto-remediation rules.
+          </p>
         </div>
         <Link
-          className="rounded-md border border-slate-700 px-3 py-1.5 text-sm text-white hover:bg-slate-800"
+          className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400"
           to="/dashboard"
         >
           Dashboard
         </Link>
       </div>
 
-      <div className="rounded-lg border border-slate-800 bg-slate-950/40 p-4">
-        <label className="block text-sm font-medium text-slate-300" htmlFor="pipelineId">
-          Pipeline ID (optional)
+      {/* Overview KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Rules</div>
+          <div className="mt-2 text-3xl font-bold text-slate-900">{summaryMetrics.total}</div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Active Rules</div>
+          <div className="mt-2 text-3xl font-bold text-emerald-600">{summaryMetrics.active}</div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Auto-Isolated Rules
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-3xl font-bold text-rose-600">{summaryMetrics.isolated}</span>
+            <span className="text-xs text-slate-500 font-medium">Below threshold</span>
+          </div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Avg Success Rate
+          </div>
+          <div className="mt-2 text-3xl font-bold text-storm-600">
+            {summaryMetrics.avgSuccessRate.toFixed(1)}%
+          </div>
+        </div>
+      </div>
+
+      {/* Filter / Search Bar */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <label className="block text-sm font-medium text-slate-700" htmlFor="pipelineId">
+          Filter by Pipeline ID
         </label>
-        <div className="mt-2 flex flex-wrap gap-2">
+        <div className="mt-2 flex flex-wrap gap-3">
           <input
             id="pipelineId"
             list="pipelines-list"
-            className="min-w-[260px] flex-1 rounded-md border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+            className="min-w-[260px] flex-1 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400"
             placeholder="e.g. owner/repo"
             defaultValue={pipelineId}
             onKeyDown={(e) => {
@@ -172,18 +224,18 @@ export default function RemediationRules(): ReactElement {
           </datalist>
           <button
             type="button"
-            className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500"
+            className="rounded-lg bg-storm-600 px-5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-storm-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400"
             onClick={() => {
               const el = document.getElementById("pipelineId") as HTMLInputElement | null;
               const v = el?.value.trim() ?? "";
               setParams(v ? { pipelineId: v } : {});
             }}
           >
-            Load
+            Filter
           </button>
           <button
             type="button"
-            className="rounded-md bg-slate-800 px-4 py-2 text-sm text-white hover:bg-slate-700"
+            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400"
             onClick={() => void load()}
           >
             Refresh
@@ -192,17 +244,22 @@ export default function RemediationRules(): ReactElement {
       </div>
 
       {error !== undefined ? (
-        <div className="rounded-lg border border-amber-800 bg-amber-950/40 p-4 text-sm text-amber-100">
+        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
           {error}
         </div>
       ) : null}
 
-      <div className="rounded-lg border border-slate-800 bg-slate-950/40 p-4">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h3 className="text-sm font-semibold text-slate-200">Create retry rule</h3>
+          <div>
+            <h3 className="text-lg font-semibold text-slate-900">Rule Configuration & Efficiency</h3>
+            <p className="text-sm text-slate-500 mt-1">
+              Rules with success rates below threshold will be isolated automatically.
+            </p>
+          </div>
           <button
             type="button"
-            className="rounded-md bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-600 disabled:opacity-50"
+            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
             disabled={creating}
             onClick={() => {
               setCreating(true);
@@ -217,7 +274,7 @@ export default function RemediationRules(): ReactElement {
                       anyPatterns: ["network_or_timeout"],
                       anyHintSubstrings: [],
                     },
-                    action: { type: "retry_stage", maxAttempts: 2, backoffSeconds: 5 },
+                    action: { type: "retry", maxAttempts: 2, backoffSeconds: 5 },
                     auto: { enabled: true, minAttempts: 10, disableBelowSuccessRate: 0.2 },
                   });
                   await load();
@@ -229,73 +286,130 @@ export default function RemediationRules(): ReactElement {
               })();
             }}
           >
-            Add example rule
+            + Add Network Retry Rule
           </button>
         </div>
-        These rules automatically evaluate flaking tests and apply matching actions.
       </div>
 
       {rules === undefined ? (
-        <p className="text-sm text-slate-500">Loading…</p>
+        <p className="text-sm text-slate-500">Loading rules…</p>
       ) : sorted.length === 0 ? (
-        <p className="text-sm text-slate-500">No rules yet.</p>
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-8 text-center text-sm text-slate-500">
+          No remediation rules found. Create one using the button above.
+        </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-slate-800">
-          <table className="min-w-full text-left text-sm text-slate-200">
-            <thead className="bg-slate-900/80 text-xs uppercase text-slate-500">
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <table className="min-w-full text-left text-sm text-slate-700">
+            <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-500 border-b border-slate-200">
               <tr>
-                <th className="px-3 py-2">Name</th>
-                <th className="px-3 py-2">Enabled</th>
-                <th className="px-3 py-2">Match</th>
-                <th className="px-3 py-2">Action</th>
-                <th className="px-3 py-2">Stats</th>
-                <th className="px-3 py-2"></th>
+                <th className="px-5 py-4">Rule Name</th>
+                <th className="px-5 py-4">Status</th>
+                <th className="px-5 py-4">Match Scope</th>
+                <th className="px-5 py-4">Action</th>
+                <th className="px-5 py-4 min-w-[220px]">Success Rate & Confidence</th>
+                <th className="px-5 py-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody>
-              {sorted.map((r) => (
-                <tr key={r.id} className="border-t border-slate-800">
-                  <td className="px-3 py-2 font-medium text-white">{r.name}</td>
-                  <td className="px-3 py-2 font-mono text-slate-300">
-                    {r.enabled ? "true" : "false"}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-slate-400">
-                    <div>pipeline: {r.match.pipelineId ?? "any"}</div>
-                    <div>stage: {r.match.stageName ?? "any"}</div>
-                    <div>patterns: {r.match.anyPatterns.join(", ") || "—"}</div>
-                  </td>
-                  <td className="px-3 py-2 text-xs text-slate-400">
-                    retry x{String(r.action.maxAttempts)} (backoff {String(r.action.backoffSeconds)}
-                    s)
-                  </td>
-                  <td className="px-3 py-2 text-xs text-slate-400">
-                    attempts {String(r.stats.attempts)} · saves {String(r.stats.saves)} · failures{" "}
-                    {String(r.stats.failures)} ·{" "}
-                    <span className="text-amber-200">
-                      {(r.stats.successRate * 100).toFixed(1)}%
-                    </span>
-                    {r.auto.enabled ? <span className="ml-2 text-emerald-400">auto</span> : null}
-                  </td>
-                  <td className="px-3 py-2 text-right">
-                    <button
-                      type="button"
-                      className="text-xs text-rose-300 hover:text-rose-200"
-                      onClick={() => {
-                        void (async () => {
-                          try {
-                            await apiDelete(`/api/remediation/rules/${encodeURIComponent(r.id)}`);
-                            await load();
-                          } catch (err) {
-                            setError(err instanceof Error ? err.message : "unknown error");
-                          }
-                        })();
-                      }}
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
+            <tbody className="divide-y divide-slate-100">
+              {sorted.map((r) => {
+                const isAutoIsolated =
+                  !r.enabled &&
+                  r.auto.enabled &&
+                  r.stats.attempts >= r.auto.minAttempts &&
+                  r.stats.successRate < r.auto.disableBelowSuccessRate;
+
+                const successPct = (r.stats.successRate * 100).toFixed(1);
+                let barColor = "bg-emerald-500";
+                let textColor = "text-emerald-700";
+                if (r.stats.successRate < 0.4) {
+                  barColor = "bg-rose-500";
+                  textColor = "text-rose-700";
+                } else if (r.stats.successRate < 0.7) {
+                  barColor = "bg-amber-500";
+                  textColor = "text-amber-700";
+                }
+
+                return (
+                  <tr key={r.id} className="hover:bg-slate-50/50 transition-colors">
+                    <td className="px-5 py-4">
+                      <div className="font-semibold text-slate-900">{r.name}</div>
+                      <div className="text-xs text-slate-500 font-mono mt-1">{r.id}</div>
+                    </td>
+                    <td className="px-5 py-4">
+                      {isAutoIsolated ? (
+                        <span className="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 border border-rose-200">
+                          <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse"></span>
+                          Isolated (Low Success)
+                        </span>
+                      ) : r.enabled ? (
+                        <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 border border-emerald-200">
+                          <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                          Active
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 border border-slate-200">
+                          Disabled
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-5 py-4 text-xs text-slate-600 space-y-1">
+                      <div><span className="text-slate-500 font-medium">Pipeline:</span> {r.match.pipelineId ?? "All"}</div>
+                      <div><span className="text-slate-500 font-medium">Stage:</span> {r.match.stageName ?? "All"}</div>
+                      <div><span className="text-slate-500 font-medium">Patterns:</span> {r.match.anyPatterns.join(", ") || "—"}</div>
+                    </td>
+                    <td className="px-5 py-4 text-xs text-slate-700 font-mono font-medium">
+                      <span className="rounded-md bg-slate-100 px-2.5 py-1 border border-slate-200">
+                        {r.action.type.toUpperCase()} (x{r.action.maxAttempts})
+                      </span>
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className={`font-semibold ${textColor}`}>{successPct}% Success</span>
+                          <span className="text-slate-500 font-mono text-[11px] font-medium">
+                            {r.stats.saves}/{r.stats.attempts} Saves
+                          </span>
+                        </div>
+
+                        {/* Progress Bar Visualization */}
+                        <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                          <div
+                            className={`h-full ${barColor} transition-all duration-500 rounded-full`}
+                            style={{ width: `${Math.min(100, Math.max(0, r.stats.attempts > 0 ? r.stats.successRate * 100 : 0))}%` }}
+                          ></div>
+                        </div>
+
+                        <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 font-medium">
+                          <span>Failures: {r.stats.failures}</span>
+                          {r.auto.enabled && (
+                            <span className="text-storm-600">
+                              Threshold: &lt;{(r.auto.disableBelowSuccessRate * 100).toFixed(0)}%
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-5 py-4 text-right">
+                      <button
+                        type="button"
+                        className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+                        onClick={() => {
+                          void (async () => {
+                            try {
+                              await apiDelete(`/api/remediation/rules/${encodeURIComponent(r.id)}`);
+                              await load();
+                            } catch (err) {
+                              setError(err instanceof Error ? err.message : "unknown error");
+                            }
+                          })();
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

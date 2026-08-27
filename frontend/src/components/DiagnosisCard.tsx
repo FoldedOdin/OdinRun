@@ -1,29 +1,22 @@
 import type { ReactElement } from "react";
 import { useCallback, useState } from "react";
-import { apiGetJson } from "../api/client";
+import { apiGetJson, apiPostJson } from "../api/client";
+import { Bot, Zap, RefreshCw, Wand2, CheckCircle2, ChevronDown, ChevronUp, AlertCircle } from "lucide-react";
 
 type StageStatus = "pending" | "running" | "success" | "failed" | "skipped";
 
-interface DiagnosisPayload {
-  summary: string;
-  hints: string[];
-  llmUsed: boolean;
-  patterns: string[];
-}
-
-function parseDiagnosis(payload: unknown): DiagnosisPayload | null {
-  if (typeof payload !== "object" || payload === null) return null;
-  const o = payload as Record<string, unknown>;
-  const summary = typeof o.summary === "string" ? o.summary : null;
-  const llmUsed = o.llmUsed === true;
-  if (summary === null) return null;
-  const hints = Array.isArray(o.hints)
-    ? o.hints.filter((h): h is string => typeof h === "string")
-    : [];
-  const patterns = Array.isArray(o.patterns)
-    ? o.patterns.filter((p): p is string => typeof p === "string")
-    : [];
-  return { summary, hints, llmUsed, patterns };
+interface AIDiagnosisPayload {
+  diagnosis?: {
+    confidence: number;
+    category: string;
+    summary: string;
+    explanation: string;
+    probableCause: string;
+    suggestedActions: string[];
+    commands: string[];
+  };
+  provider?: string;
+  model?: string;
 }
 
 export interface DiagnosisCardProps {
@@ -37,22 +30,21 @@ export default function DiagnosisCard(props: DiagnosisCardProps): ReactElement {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
-  const [data, setData] = useState<DiagnosisPayload | undefined>(undefined);
+  const [aiData, setAiData] = useState<AIDiagnosisPayload | undefined>(undefined);
 
   const load = useCallback(async (): Promise<void> => {
     setLoading(true);
     setError(undefined);
     try {
-      const path = `/api/runs/${runId}/stages/${encodeURIComponent(stageName)}/diagnosis`;
-      const raw = await apiGetJson(path);
-      const parsed = parseDiagnosis(raw);
-      if (parsed === null) {
-        setError("Unexpected response");
-        return;
+      const aiPath = `/api/runs/${runId}/stages/${encodeURIComponent(stageName)}/ai-diagnosis`;
+      const res = await apiGetJson(aiPath);
+      if (res && typeof res === "object" && "diagnosis" in res && res.diagnosis) {
+        setAiData(res as AIDiagnosisPayload);
+      } else {
+        setError("No AI diagnosis available yet.");
       }
-      setData(parsed);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "unknown error");
+      setError(err instanceof Error ? err.message : "Failed to load AI diagnosis");
     } finally {
       setLoading(false);
     }
@@ -68,57 +60,132 @@ export default function DiagnosisCard(props: DiagnosisCardProps): ReactElement {
   };
 
   return (
-    <div className="mt-2 rounded-md border border-slate-800 bg-slate-950/60">
+    <div className="mt-3 rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
       <button
         type="button"
-        className="flex w-full items-center justify-between px-3 py-2 text-left text-sm text-slate-400 hover:bg-slate-900/80"
+        className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:bg-slate-50"
         onClick={handleToggle}
       >
-        <span>
-          Diagnosis
-          {status === "failed" ? <span className="ml-2 text-rose-400">(failed)</span> : null}
+        <span className="flex items-center gap-2 font-semibold">
+          <Bot className="w-4 h-4 text-storm-600" /> AI Diagnosis
+          {status === "failed" ? (
+            <span className="ml-1 inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700 border border-rose-200">
+              <AlertCircle className="w-3 h-3" />
+              Failed Stage
+            </span>
+          ) : null}
         </span>
-        <span className="text-slate-500">{open ? "▾" : "▸"}</span>
+        <span className="text-slate-400">
+          {open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+        </span>
       </button>
+
       {open ? (
-        <div className="space-y-3 border-t border-slate-800 px-3 py-3 text-sm text-slate-200">
-          {loading ? <p className="text-slate-400">Loading…</p> : null}
-          {error !== undefined ? <p className="text-amber-200">{error}</p> : null}
-          {data !== undefined && !loading ? (
-            <div className="space-y-2">
-              <p className="text-slate-100">{data.summary}</p>
-              {data.llmUsed ? (
-                <p className="text-xs text-emerald-400">LLM summary enabled</p>
-              ) : null}
-              {data.patterns.length > 0 ? (
-                <p className="text-xs text-slate-500">Patterns: {data.patterns.join(", ")}</p>
-              ) : null}
-              {data.hints.length > 0 ? (
+        <div className="border-t border-slate-100 p-4 space-y-4 text-sm text-slate-700 bg-slate-50/50">
+          {loading ? (
+            <div className="flex items-center space-x-2 text-slate-500">
+              <span className="h-4 w-4 rounded-full border-2 border-storm-400 border-t-transparent animate-spin"></span>
+              <span>Consulting AI Model...</span>
+            </div>
+          ) : null}
+
+          {error !== undefined && !loading && !aiData ? (
+            <p className="text-xs text-slate-500 italic">{error}</p>
+          ) : null}
+
+          {aiData?.diagnosis && !loading ? (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
                 <div>
-                  <p className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500">
-                    Likely error lines
+                  <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Category</span>
+                  <p className="text-base font-bold text-storm-600">{aiData.diagnosis.category}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {aiData.provider && aiData.model ? (
+                    <span className="flex items-center gap-1 rounded-md bg-slate-100 px-2.5 py-1 text-xs font-mono text-slate-600 border border-slate-200">
+                      <Zap className="w-3 h-3" /> {aiData.provider}:{aiData.model}
+                    </span>
+                  ) : null}
+                  <span className="rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                    Confidence: {aiData.diagnosis.confidence}%
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <h5 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Summary</h5>
+                <p className="text-slate-700">{aiData.diagnosis.summary}</p>
+              </div>
+
+              {aiData.diagnosis.probableCause ? (
+                <div>
+                  <h5 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Probable Cause</h5>
+                  <p className="font-mono text-xs text-rose-700 bg-rose-50 p-2.5 rounded-lg border border-rose-100">
+                    {aiData.diagnosis.probableCause}
                   </p>
-                  <ul className="max-h-64 overflow-auto rounded border border-slate-800 bg-black/40 font-mono text-xs text-slate-300">
-                    {data.hints.map((h, idx) => (
-                      <li
-                        key={`${String(idx)}-${h.slice(0, 40)}`}
-                        className="border-b border-slate-900/80 px-2 py-1 last:border-b-0"
-                      >
-                        {h}
+                </div>
+              ) : null}
+
+              {aiData.diagnosis.explanation ? (
+                <div>
+                  <h5 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Explanation</h5>
+                  <p className="text-xs text-slate-600 leading-relaxed border-l-2 border-storm-300 pl-3 py-0.5">
+                    {aiData.diagnosis.explanation}
+                  </p>
+                </div>
+              ) : null}
+
+              {aiData.diagnosis.suggestedActions.length > 0 ? (
+                <div>
+                  <h5 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Suggested Actions</h5>
+                  <ul className="space-y-1 text-xs text-slate-700">
+                    {aiData.diagnosis.suggestedActions.map((action, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span>{action}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
               ) : null}
-              <button
-                type="button"
-                className="text-xs text-blue-400 hover:text-blue-300"
-                onClick={() => {
-                  void load();
-                }}
-              >
-                Refresh
-              </button>
+
+              <div className="pt-4 mt-4 flex items-center justify-between border-t border-slate-200">
+                <button
+                  type="button"
+                  className="text-xs font-medium text-storm-600 hover:text-storm-700 hover:underline flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 rounded"
+                  onClick={() => void load()}
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> Refresh Diagnosis
+                </button>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-storm-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-all hover:bg-storm-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 focus-visible:ring-offset-2"
+                  onClick={() => {
+                    void (async () => {
+                      try {
+                        const pattern = aiData.diagnosis?.category || "ai_generated_pattern";
+                        await apiPostJson("/api/remediation/rules", {
+                          name: `Auto-Remediate: ${pattern}`,
+                          enabled: true,
+                          match: {
+                            pipelineId: null,
+                            stageName: stageName,
+                            anyPatterns: [pattern.toLowerCase().replace(/[^a-z0-9]/g, "_")],
+                            anyHintSubstrings: [],
+                          },
+                          action: { type: "retry", maxAttempts: 3, backoffSeconds: 10 },
+                          auto: { enabled: true, minAttempts: 5, disableBelowSuccessRate: 0.2 },
+                        });
+                        alert("Remediation rule created successfully! It will now auto-apply to future failures matching this pattern.");
+                      } catch (err) {
+                        alert(`Failed to create rule: ${err instanceof Error ? err.message : String(err)}`);
+                      }
+                    })();
+                  }}
+                >
+                  <Wand2 className="w-3.5 h-3.5" /> Automate with Rule
+                </button>
+              </div>
             </div>
           ) : null}
         </div>

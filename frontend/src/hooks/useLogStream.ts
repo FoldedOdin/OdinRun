@@ -7,11 +7,36 @@ export interface LogLine {
   timestamp: string;
 }
 
+export interface StageMetricsSample {
+  timestamp: string;
+  stageName: string;
+  cpuPercent: number;
+  memoryBytes: number;
+  memoryLimitBytes: number;
+  networkRx?: number;
+  networkTx?: number;
+  blockRead?: number;
+  blockWrite?: number;
+}
+
 type LogStreamEvent =
   | { type: "hello"; runId: string; timestamp: string }
   | { type: "log"; runId: string; stageName: string; chunk: string; timestamp: string }
   | { type: "stage_status"; runId: string; stageName: string; status: string; timestamp: string }
-  | { type: "run_status"; runId: string; status: string; timestamp: string };
+  | { type: "run_status"; runId: string; status: string; timestamp: string }
+  | {
+      type: "StageMetricsUpdated";
+      runId: string;
+      stageName: string;
+      cpuPercent: number;
+      memoryBytes: number;
+      memoryLimitBytes: number;
+      networkRx?: number;
+      networkTx?: number;
+      blockRead?: number;
+      blockWrite?: number;
+      occurredAt?: string;
+    };
 
 export type LogStreamState =
   | { status: "idle" }
@@ -70,6 +95,34 @@ export function parseLogStreamEvent(raw: string): LogStreamEvent | null {
         return { type, runId, status, timestamp };
       return null;
     }
+    if (type === "StageMetricsUpdated") {
+      const runId = (parsed as Record<string, unknown>).runId;
+      const stageName = (parsed as Record<string, unknown>).stageName;
+      const cpuPercent = (parsed as Record<string, unknown>).cpuPercent;
+      const memoryBytes = (parsed as Record<string, unknown>).memoryBytes;
+      const memoryLimitBytes = (parsed as Record<string, unknown>).memoryLimitBytes;
+      if (
+        typeof runId === "string" &&
+        typeof stageName === "string" &&
+        typeof cpuPercent === "number" &&
+        typeof memoryBytes === "number"
+      ) {
+        return {
+          type: "StageMetricsUpdated",
+          runId,
+          stageName,
+          cpuPercent,
+          memoryBytes,
+          memoryLimitBytes: typeof memoryLimitBytes === "number" ? memoryLimitBytes : 0,
+          networkRx: typeof (parsed as Record<string, unknown>).networkRx === "number" ? ((parsed as Record<string, unknown>).networkRx as number) : 0,
+          networkTx: typeof (parsed as Record<string, unknown>).networkTx === "number" ? ((parsed as Record<string, unknown>).networkTx as number) : 0,
+          blockRead: typeof (parsed as Record<string, unknown>).blockRead === "number" ? ((parsed as Record<string, unknown>).blockRead as number) : 0,
+          blockWrite: typeof (parsed as Record<string, unknown>).blockWrite === "number" ? ((parsed as Record<string, unknown>).blockWrite as number) : 0,
+          occurredAt: typeof (parsed as Record<string, unknown>).occurredAt === "string" ? ((parsed as Record<string, unknown>).occurredAt as string) : undefined,
+        };
+      }
+      return null;
+    }
     return null;
   } catch {
     return null;
@@ -88,17 +141,21 @@ export function splitLinesPreservingRemainder(input: string): {
 }
 
 /**
- * Opens a WebSocket to `/ws/runs/:id` and accumulates structured log events.
+ * Opens a WebSocket to `/ws/runs/:id` and accumulates structured log events and live metrics.
  */
 export function useLogStream(runId: string | undefined): {
   state: LogStreamState;
+  metricsHistory: StageMetricsSample[];
   reconnect: () => void;
 } {
   const [state, setState] = useState<LogStreamState>({ status: "idle" });
+  const [metricsHistory, setMetricsHistory] = useState<StageMetricsSample[]>([]);
   const socketRef = useRef<WebSocket | null>(null);
   const linesRef = useRef<LogLine[]>([]);
+  const metricsRef = useRef<StageMetricsSample[]>([]);
   const partialByStageRef = useRef<Record<string, string>>({});
   const maxLines = 5000;
+  const maxMetricsSamples = 500;
 
   const connect = useCallback(() => {
     if (runId === undefined || runId === "") {
@@ -108,16 +165,18 @@ export function useLogStream(runId: string | undefined): {
 
     socketRef.current?.close();
     linesRef.current = [];
+    metricsRef.current = [];
     partialByStageRef.current = {};
     setState({ status: "connecting" });
+    setMetricsHistory([]);
 
-    let cancelled = false;
+
     const fetchHistory = async () => {
       try {
         const runData = (await apiGetJson(`/api/runs/${runId}`)) as {
-          stages?: Array<{ name?: string; finishedAt?: string; startedAt?: string }>;
+          stages?: { name?: string; finishedAt?: string; startedAt?: string }[];
         };
-        if (cancelled || !runData || !Array.isArray(runData.stages)) return;
+        if (!Array.isArray(runData.stages)) return;
         const initialLogLines: LogLine[] = [];
         for (const stage of runData.stages) {
           if (!stage.name) continue;
@@ -125,7 +184,7 @@ export function useLogStream(runId: string | undefined): {
             const logData = (await apiGetJson(`/api/runs/${runId}/stages/${stage.name}/logs`)) as {
               logs?: string;
             };
-            if (logData && typeof logData.logs === "string" && logData.logs.trim() !== "") {
+            if (typeof logData.logs === "string" && logData.logs.trim() !== "") {
               const rawLines = logData.logs.replaceAll("\r\n", "\n").split("\n");
               for (const line of rawLines) {
                 if (line) {
@@ -141,7 +200,7 @@ export function useLogStream(runId: string | undefined): {
             // ignore missing stage log
           }
         }
-        if (!cancelled && initialLogLines.length > 0) {
+        if (initialLogLines.length > 0) {
           linesRef.current = [...initialLogLines, ...linesRef.current].slice(-maxLines);
           setState((prev) =>
             prev.status === "open" || prev.status === "connecting"
@@ -172,11 +231,30 @@ export function useLogStream(runId: string | undefined): {
       const raw = typeof event.data === "string" ? event.data : "";
       const parsed = parseLogStreamEvent(raw);
       if (parsed === null) {
+        // Do not add unparsed internal messages or empty lines if it looks like raw json
+        if (raw.startsWith("{") && raw.endsWith("}")) return;
         linesRef.current = [
           ...linesRef.current,
           { stageName: "stream", line: raw, timestamp: new Date().toISOString() },
         ].slice(-maxLines);
         setState({ status: "open", lines: linesRef.current });
+        return;
+      }
+
+      if (parsed.type === "StageMetricsUpdated") {
+        const sample: StageMetricsSample = {
+          timestamp: parsed.occurredAt || new Date().toISOString(),
+          stageName: parsed.stageName,
+          cpuPercent: parsed.cpuPercent,
+          memoryBytes: parsed.memoryBytes,
+          memoryLimitBytes: parsed.memoryLimitBytes,
+          networkRx: parsed.networkRx,
+          networkTx: parsed.networkTx,
+          blockRead: parsed.blockRead,
+          blockWrite: parsed.blockWrite,
+        };
+        metricsRef.current = [...metricsRef.current, sample].slice(-maxMetricsSamples);
+        setMetricsHistory([...metricsRef.current]);
         return;
       }
 
@@ -242,5 +320,5 @@ export function useLogStream(runId: string | undefined): {
     };
   }, [connect]);
 
-  return { state, reconnect: connect };
+  return { state, metricsHistory, reconnect: connect };
 }

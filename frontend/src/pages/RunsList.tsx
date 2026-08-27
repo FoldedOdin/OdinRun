@@ -89,12 +89,12 @@ export default function RunsList(): ReactElement {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-white">Runs</h2>
-          <p className="text-sm text-slate-400">History of pipeline executions</p>
+          <h2 className="text-xl font-semibold text-slate-900">Runs</h2>
+          <p className="text-sm text-slate-500">History of pipeline executions</p>
         </div>
         <button
           type="button"
-          className="rounded-md bg-slate-800 px-3 py-1.5 text-sm text-white hover:bg-slate-700"
+          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400"
           onClick={() => {
             refresh();
           }}
@@ -104,44 +104,44 @@ export default function RunsList(): ReactElement {
       </div>
 
       {state.status === "loading" || state.status === "idle" ? (
-        <p className="text-sm text-slate-400">Loading runs…</p>
+        <p className="text-sm text-slate-500">Loading runs…</p>
       ) : null}
 
       {state.status === "error" ? (
-        <div className="rounded-lg border border-amber-800 bg-amber-950/40 p-4 text-sm text-amber-100">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <p className="font-medium">Could not load runs</p>
-          <p className="text-amber-200/80">{state.message}</p>
-          <p className="mt-2 text-xs text-amber-200/60">
+          <p className="text-amber-700">{state.message}</p>
+          <p className="mt-2 text-xs text-amber-600">
             Ensure the API is running and{" "}
-            <code className="rounded bg-black/30 px-1">GET /api/runs</code> is implemented.
+            <code className="rounded bg-black/5 px-1 py-0.5">GET /api/runs</code> is implemented.
           </p>
         </div>
       ) : null}
 
       {state.status === "ready" ? (
-        <div className="overflow-hidden rounded-lg border border-slate-800">
-          <table className="min-w-full divide-y divide-slate-800 text-sm">
-            <thead className="bg-slate-900/80">
-              <tr className="text-left text-xs uppercase tracking-wide text-slate-400">
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Pipeline</th>
-                <th className="px-4 py-3">Branch</th>
-                <th className="px-4 py-3">Commit</th>
-                <th className="px-4 py-3">Triggered by</th>
-                <th className="px-4 py-3">Started</th>
-                <th className="px-4 py-3">Duration</th>
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <table className="min-w-full divide-y divide-slate-200 text-sm">
+            <thead className="bg-slate-50">
+              <tr className="text-left text-xs uppercase tracking-wider text-slate-500 font-medium">
+                <th className="px-5 py-3">Status</th>
+                <th className="px-5 py-3">Pipeline</th>
+                <th className="px-5 py-3">Branch</th>
+                <th className="px-5 py-3">Commit</th>
+                <th className="px-5 py-3">Triggered by</th>
+                <th className="px-5 py-3">Started</th>
+                <th className="px-5 py-3">Duration</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800 bg-slate-950/40">
+            <tbody className="divide-y divide-slate-100 bg-white">
               {(() => {
                 const parsed = parseRunsList(state.data);
                 if (parsed === null) {
                   return (
                     <tr>
-                      <td className="px-4 py-6 text-slate-300" colSpan={7}>
+                      <td className="px-5 py-6 text-slate-600" colSpan={7}>
                         <div className="flex flex-col gap-2">
                           <p>Unexpected API response shape.</p>
-                          <pre className="max-h-48 overflow-auto rounded-md bg-black/50 p-3 text-xs text-slate-200">
+                          <pre className="max-h-48 overflow-auto rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700">
                             {JSON.stringify(state.data, null, 2)}
                           </pre>
                         </div>
@@ -153,10 +153,10 @@ export default function RunsList(): ReactElement {
                 if (parsed.items.length === 0) {
                   return (
                     <tr>
-                      <td className="px-4 py-8 text-center text-slate-400" colSpan={7}>
-                        <div className="flex flex-col items-center gap-2">
-                          <p className="text-lg font-medium text-slate-300">No runs yet</p>
-                          <p className="max-w-md">
+                      <td className="px-5 py-12 text-center text-slate-500" colSpan={7}>
+                        <div className="flex flex-col items-center gap-3">
+                          <p className="text-lg font-medium text-slate-900">No runs yet</p>
+                          <p className="max-w-md text-slate-500">
                             Add a repository to PipelineOS by configuring a GitHub Webhook in your
                             repository settings, then push a commit to trigger your first run.
                           </p>
@@ -167,24 +167,24 @@ export default function RunsList(): ReactElement {
                 }
 
                 return parsed.items.map((run) => (
-                  <tr key={run.id} className="hover:bg-slate-900/40">
-                    <td className="px-4 py-3">
+                  <tr key={run.id} className="hover:bg-slate-50/50 transition-colors">
+                    <td className="px-5 py-4">
                       <StatusBadge status={run.status} />
                     </td>
-                    <td className="px-4 py-3">
-                      <Link className="text-blue-300 hover:underline" to={`/runs/${run.id}`}>
+                    <td className="px-5 py-4 font-medium">
+                      <Link className="text-storm-600 hover:text-storm-700 hover:underline transition-colors" to={`/runs/${run.id}`}>
                         {run.pipelineId}
                       </Link>
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-slate-200">{run.branch}</td>
-                    <td className="px-4 py-3 font-mono text-xs text-slate-200">
+                    <td className="px-5 py-4 font-mono text-xs text-slate-600">{run.branch}</td>
+                    <td className="px-5 py-4 font-mono text-xs text-slate-600">
                       {run.commitSha.slice(0, 7)}
                     </td>
-                    <td className="px-4 py-3 text-slate-300">{run.triggeredBy}</td>
-                    <td className="px-4 py-3 text-slate-400">
+                    <td className="px-5 py-4 text-slate-600">{run.triggeredBy}</td>
+                    <td className="px-5 py-4 text-slate-500 text-sm">
                       {run.startedAt ? new Date(run.startedAt).toLocaleString() : "—"}
                     </td>
-                    <td className="px-4 py-3 text-slate-400">
+                    <td className="px-5 py-4 text-slate-500 text-sm">
                       {formatDurationMs(run.startedAt, run.finishedAt)}
                     </td>
                   </tr>
@@ -195,10 +195,10 @@ export default function RunsList(): ReactElement {
         </div>
       ) : null}
 
-      <div className="flex items-center justify-between text-sm text-slate-400">
+      <div className="flex items-center justify-between text-sm text-slate-500">
         <button
           type="button"
-          className="rounded-md border border-slate-800 px-3 py-1 disabled:opacity-40"
+          className="rounded-lg border border-slate-200 bg-white px-4 py-2 hover:bg-slate-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 font-medium"
           disabled={page <= 1}
           onClick={() => {
             setPage((p) => Math.max(1, p - 1));
@@ -206,10 +206,10 @@ export default function RunsList(): ReactElement {
         >
           Previous
         </button>
-        <span>Page {page}</span>
+        <span className="font-medium text-slate-700">Page {page}</span>
         <button
           type="button"
-          className="rounded-md border border-slate-800 px-3 py-1"
+          className="rounded-lg border border-slate-200 bg-white px-4 py-2 hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 font-medium"
           onClick={() => {
             setPage((p) => p + 1);
           }}

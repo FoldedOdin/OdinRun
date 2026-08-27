@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Box } from "lucide-react";
 import { login } from "../api/auth";
 
 export default function Login(): ReactElement {
@@ -24,20 +25,27 @@ export default function Login(): ReactElement {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center">
-      <div className="w-full max-w-sm rounded-lg border border-slate-800 bg-slate-900 p-8 shadow-xl">
-        <h2 className="mb-6 text-2xl font-bold text-white text-center">PipelineOS</h2>
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+        <div className="mb-8 flex flex-col items-center justify-center space-y-3">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-storm-600 shadow-sm">
+            <Box className="w-7 h-7 text-white" />
+          </div>
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900">Welcome to PipelineOS</h2>
+          <p className="text-sm text-slate-500">Sign in to manage your CI/CD pipelines.</p>
+        </div>
+
         <form
           onSubmit={(e) => {
             void handleSubmit(e);
           }}
-          className="space-y-4"
+          className="space-y-5"
         >
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-300">Admin Password</label>
+            <label className="mb-1.5 block text-sm font-medium text-slate-700">Admin Password</label>
             <input
               type="password"
-              className="w-full rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-white focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400"
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
@@ -46,13 +54,19 @@ export default function Login(): ReactElement {
               required
             />
           </div>
-          {error && <div className="text-sm text-red-400">{error}</div>}
+          
+          {error && (
+            <div className="rounded-lg bg-rose-50 p-3 text-sm text-rose-600 border border-rose-200">
+              {error}
+            </div>
+          )}
+          
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-md bg-blue-600 py-2 font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+            className="w-full rounded-lg bg-storm-600 py-2.5 font-medium text-white shadow-sm transition-colors hover:bg-storm-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {loading ? "Logging in..." : "Login"}
+            {loading ? "Signing in..." : "Sign in"}
           </button>
         </form>
       </div>

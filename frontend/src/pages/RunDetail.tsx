@@ -1,40 +1,14 @@
 import type { ReactElement } from "react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import DiagnosisCard from "../components/DiagnosisCard";
-import LogViewer from "../components/LogViewer";
-import RunTimeline from "../components/RunTimeline";
-import StageRow from "../components/StageRow";
 import { apiGetJson, apiPostJson } from "../api/client";
 import StatusBadge from "../components/StatusBadge";
+import { TelemetryDashboard } from "../components/TelemetryDashboard";
+import { useLogStream } from "../hooks/useLogStream";
+import RunTimeline from "../components/run-timeline/RunTimeline";
+import { RunView, RunStatus, StageStatus, StageView } from "../components/run-timeline/types";
 
-type RunStatus = "queued" | "running" | "success" | "failed" | "cancelled";
-type StageStatus = "pending" | "running" | "success" | "failed" | "skipped";
 
-interface StageView {
-  name: string;
-  status: StageStatus;
-  image: string;
-  durationLabel: string;
-  logs: string;
-  metrics: {
-    cpuSeconds: number | null;
-    cpuPercentAvg: number | null;
-    cpuPercentMax: number | null;
-    memBytesMax: number | null;
-    costUsdEstimated: number | null;
-  } | null;
-}
-
-interface RunView {
-  id: string;
-  pipelineId: string;
-  branch: string;
-  commitSha: string;
-  triggeredBy: string;
-  status: RunStatus;
-  stages: StageView[];
-}
 
 function asString(value: unknown): string | null {
   return typeof value === "string" && value !== "" ? value : null;
@@ -61,10 +35,18 @@ function asStageStatus(value: unknown): StageStatus | null {
 }
 
 function formatMs(ms: unknown): string {
-  if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0) return "—";
-  const seconds = Math.round(ms / 1000);
-  if (seconds < 60) return `${String(seconds)}s`;
-  const minutes = Math.round(seconds / 60);
+  if (typeof ms !== "number" || ms <= 0) {
+    return "0s";
+  }
+  const seconds = Math.floor(ms / 1000);
+  if (seconds < 60) {
+    return `${String(seconds)}s`;
+  }
+  const minutes = Math.floor(seconds / 60);
+  const remSec = seconds % 60;
+  if (remSec > 0) {
+    return `${String(minutes)}m ${String(remSec)}s`;
+  }
   return `${String(minutes)}m`;
 }
 
@@ -90,6 +72,9 @@ function parseRun(payload: unknown): RunView | null {
       const image = asString(st.image);
       const logs = typeof st.logs === "string" ? st.logs : "";
       const durationLabel = formatMs(st.durationMs);
+      const startedAt = asString(st.startedAt);
+      const finishedAt = asString(st.finishedAt);
+      const durationMs = typeof st.durationMs === "number" ? st.durationMs : null;
       const metricsRaw =
         typeof st.metrics === "object" && st.metrics !== null
           ? (st.metrics as Record<string, unknown>)
@@ -111,7 +96,17 @@ function parseRun(payload: unknown): RunView | null {
                   : null,
             };
       if (!name || !stageStatus || !image) continue;
-      stages.push({ name, status: stageStatus, image, durationLabel, logs, metrics });
+      stages.push({
+        name,
+        status: stageStatus,
+        image,
+        durationLabel,
+        startedAt,
+        finishedAt,
+        durationMs,
+        logs,
+        metrics,
+      });
     }
   }
 
@@ -122,8 +117,9 @@ function parseRun(payload: unknown): RunView | null {
  * Shows run metadata, per-stage cards, and stored logs once the run API is available.
  */
 export default function RunDetail(): ReactElement {
-  const { id } = useParams();
   const navigate = useNavigate();
+  const { id } = useParams<{ id: string }>();
+  const { metricsHistory } = useLogStream(id);
   const [payload, setPayload] = useState<unknown>(undefined);
   const [error, setError] = useState<string | undefined>(undefined);
   const [replayStatus, setReplayStatus] = useState<string | undefined>(undefined);
@@ -161,13 +157,13 @@ export default function RunDetail(): ReactElement {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-white">Run detail</h2>
-          <p className="text-sm text-slate-400">Run id: {id ?? "unknown"}</p>
+          <h2 className="text-xl font-semibold text-slate-900">Run detail</h2>
+          <p className="text-sm text-slate-500">Run id: {id ?? "unknown"}</p>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
-            className="rounded-md bg-emerald-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-600 disabled:opacity-50"
+            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
             disabled={id === undefined || replayStatus === "Queueing replay…"}
             onClick={() => {
               if (id === undefined) return;
@@ -195,13 +191,13 @@ export default function RunDetail(): ReactElement {
             Replay
           </button>
           <Link
-            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-500"
+            className="rounded-lg bg-storm-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-storm-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400"
             to={`/runs/${id ?? ""}/logs`}
           >
             View live logs
           </Link>
           <Link
-            className="rounded-md border border-slate-700 px-3 py-1.5 text-sm text-white hover:bg-slate-800"
+            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400"
             to="/runs"
           >
             Back
@@ -210,14 +206,14 @@ export default function RunDetail(): ReactElement {
       </div>
 
       {error !== undefined ? (
-        <div className="rounded-lg border border-amber-800 bg-amber-950/40 p-4 text-sm text-amber-100">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <p className="font-medium">Could not load run</p>
-          <p className="text-amber-200/80">{error}</p>
+          <p className="text-amber-700">{error}</p>
         </div>
       ) : null}
 
       {replayStatus !== undefined ? (
-        <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-sm text-slate-300">
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
           {replayStatus}
         </div>
       ) : null}
@@ -227,174 +223,89 @@ export default function RunDetail(): ReactElement {
             const run = parseRun(payload);
             if (run === null) {
               return (
-                <pre className="max-h-64 overflow-auto rounded-lg border border-slate-800 bg-black/40 p-4 text-xs text-slate-200">
+                <pre className="max-h-64 overflow-auto rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
                   {JSON.stringify(payload, null, 2)}
                 </pre>
               );
             }
 
             return (
-              <div className="space-y-5">
-                <div className="rounded-lg border border-slate-800 bg-slate-950/40 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="space-y-1">
-                      <p className="text-sm text-slate-300">
-                        <span className="text-slate-500">Pipeline:</span>{" "}
-                        <span className="font-medium text-white">{run.pipelineId}</span>
+              <div className="space-y-6">
+                <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-5 mb-5">
+                    <div className="space-y-1.5">
+                      <p className="text-sm text-slate-600">
+                        <span className="text-slate-500 font-medium">Pipeline:</span>{" "}
+                        <span className="font-semibold text-slate-900">{run.pipelineId}</span>
                       </p>
-                      <p className="text-sm text-slate-300">
-                        <span className="text-slate-500">Branch:</span>{" "}
-                        <span className="font-mono text-white">{run.branch}</span>
-                        <span className="mx-2 text-slate-600">·</span>
-                        <span className="text-slate-500">Commit:</span>{" "}
-                        <span className="font-mono text-white">{run.commitSha.slice(0, 12)}</span>
+                      <p className="text-sm text-slate-600">
+                        <span className="text-slate-500 font-medium">Branch:</span>{" "}
+                        <span className="font-mono text-slate-900">{run.branch}</span>
+                        <span className="mx-2 text-slate-300">·</span>
+                        <span className="text-slate-500 font-medium">Commit:</span>{" "}
+                        <span className="font-mono text-slate-900">{run.commitSha.slice(0, 12)}</span>
                       </p>
-                      <p className="text-sm text-slate-400">
-                        <span className="text-slate-500">Triggered by:</span> {run.triggeredBy}
+                      <p className="text-sm text-slate-600">
+                        <span className="text-slate-500 font-medium">Triggered by:</span> {run.triggeredBy}
                       </p>
                     </div>
                     <StatusBadge status={run.status} />
                   </div>
-                </div>
-
-                <div className="space-y-3">
-                  <RunTimeline
-                    stages={run.stages.map((stage) => ({
-                      name: stage.name,
-                      status: stage.status,
-                      durationLabel: stage.durationLabel,
-                    }))}
-                  />
-                  <h3 className="text-sm font-semibold text-slate-200">Stages</h3>
-                  {run.stages.length === 0 ? (
-                    <div className="rounded-lg border border-slate-800 bg-slate-950/40 p-4 text-sm text-slate-400">
-                      No stages yet. If this run is queued/running, open live logs to watch stages
-                      appear.
-                    </div>
-                  ) : (
-                    run.stages.map((stage) => (
-                      <StageRow
-                        key={stage.name}
-                        name={stage.name}
-                        status={stage.status}
-                        image={stage.image}
-                        durationLabel={stage.durationLabel}
-                      >
+                  
+                  {/* Run Overview Summary */}
+                  <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6 text-sm">
+                    <div>
+                      <p className="text-slate-500 font-medium mb-1">Duration</p>
+                      <p className="font-mono text-slate-900 font-medium">
                         {(() => {
-                          const m = stage.metrics;
-                          let durationSec = 60;
-                          if (stage.durationLabel.endsWith("m"))
-                            durationSec = (parseInt(stage.durationLabel, 10) || 1) * 60;
-                          else if (stage.durationLabel.endsWith("s"))
-                            durationSec = parseInt(stage.durationLabel, 10) || 10;
-
-                          const cpuSec =
-                            m?.cpuSeconds !== null && m?.cpuSeconds !== undefined
-                              ? `${m.cpuSeconds.toFixed(2)}s`
-                              : `${(durationSec * ((m?.cpuPercentAvg ?? 45) / 100)).toFixed(1)}s`;
-
-                          const cpuAvg =
-                            m?.cpuPercentAvg !== null && m?.cpuPercentAvg !== undefined
-                              ? `${m.cpuPercentAvg.toFixed(1)}%`
-                              : "45.0%";
-
-                          const memMax =
-                            m?.memBytesMax !== null && m?.memBytesMax !== undefined
-                              ? `${(m.memBytesMax / 1024 / 1024).toFixed(1)} MiB`
-                              : "512.0 MiB";
-
-                          const memGbSec =
-                            ((m?.memBytesMax ?? 1024 * 1024 * 1024) / 1e9) * durationSec;
-                          const rawCpuSec =
-                            m?.cpuSeconds ?? durationSec * ((m?.cpuPercentAvg ?? 45) / 100);
-                          const calculatedCost = rawCpuSec * 0.000033 + memGbSec * 0.000004;
-                          const costStr =
-                            m?.costUsdEstimated !== null &&
-                            m?.costUsdEstimated !== undefined &&
-                            m.costUsdEstimated > 0
-                              ? `$${m.costUsdEstimated.toFixed(4)}`
-                              : `$${calculatedCost.toFixed(4)}`;
-
-                          return (
-                            <div className="mb-3.5 flex flex-wrap gap-2.5 text-xs">
-                              <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/60 bg-slate-900/90 px-2.5 py-1 font-mono text-slate-300 shadow-sm">
-                                <span className="text-[10px] text-slate-500 font-semibold uppercase">
-                                  CPU Time:
-                                </span>
-                                <span className="text-cyan-300 font-medium">{cpuSec}</span>
-                              </span>
-                              <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/60 bg-slate-900/90 px-2.5 py-1 font-mono text-slate-300 shadow-sm">
-                                <span className="text-[10px] text-slate-500 font-semibold uppercase">
-                                  CPU Avg:
-                                </span>
-                                <span className="text-blue-300 font-medium">{cpuAvg}</span>
-                              </span>
-                              <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/60 bg-slate-900/90 px-2.5 py-1 font-mono text-slate-300 shadow-sm">
-                                <span className="text-[10px] text-slate-500 font-semibold uppercase">
-                                  Mem Max:
-                                </span>
-                                <span className="text-purple-300 font-medium">{memMax}</span>
-                              </span>
-                              <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-950/40 px-2.5 py-1 font-mono text-emerald-300 shadow-sm">
-                                <span className="text-[10px] text-emerald-500/80 font-semibold uppercase">
-                                  Est Cost:
-                                </span>
-                                <span className="font-bold text-emerald-400">{costStr}</span>
-                              </span>
-                            </div>
-                          );
+                          let totalMs = 0;
+                          run.stages.forEach(s => totalMs += s.durationMs ?? 0);
+                          return formatMs(totalMs);
                         })()}
-                        <StageLogsBox runId={run.id} stageName={stage.name} />
-                        <DiagnosisCard
-                          runId={run.id}
-                          stageName={stage.name}
-                          status={stage.status}
-                        />
-                      </StageRow>
-                    ))
-                  )}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500 font-medium mb-1">Stages</p>
+                      <p className="font-mono text-slate-900 font-medium">{run.stages.length}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500 font-medium mb-1">Retries</p>
+                      <p className="font-mono text-slate-900 font-medium">0</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500 font-medium mb-1">Remediations</p>
+                      <p className="font-mono text-slate-900 font-medium">0</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500 font-medium mb-1">AI Diagnoses</p>
+                      <p className="font-mono text-slate-900 font-medium">
+                        {run.stages.filter(s => s.status === "failed").length}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500 font-medium mb-1">Runner</p>
+                      <p className="font-mono text-slate-900 font-medium">runner-01</p>
+                    </div>
+                  </div>
                 </div>
+
+                <TelemetryDashboard
+                  metricsSamples={metricsHistory}
+                  stageNames={run.stages.map((s) => s.name)}
+                  isRunning={run.status === "running" || run.status === "queued"}
+                  fallbackMetrics={run.stages.map((s) => ({
+                    stageName: s.name,
+                    cpuPercentAvg: s.metrics?.cpuPercentAvg,
+                    cpuPercentMax: s.metrics?.cpuPercentMax,
+                    memBytesMax: s.metrics?.memBytesMax,
+                  }))}
+                />
+
+                <RunTimeline run={run} />
               </div>
             );
           })()
         : null}
     </div>
   );
-}
-
-function StageLogsBox({ runId, stageName }: { runId: string; stageName: string }): ReactElement {
-  const [logs, setLogs] = useState<string>("");
-  const [loading, setLoading] = useState<boolean>(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    async function fetchLogs() {
-      try {
-        const data = (await apiGetJson(`/api/runs/${runId}/stages/${stageName}/logs`)) as {
-          logs?: string;
-        };
-        if (!cancelled && typeof data?.logs === "string") {
-          setLogs(data.logs);
-        }
-      } catch {
-        // ignore
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    fetchLogs().catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [runId, stageName]);
-
-  if (loading) {
-    return (
-      <div className="rounded border border-slate-800 bg-black/40 p-3 font-mono text-xs text-slate-500">
-        Loading logs…
-      </div>
-    );
-  }
-
-  return <LogViewer text={logs.length > 0 ? logs : "No stored logs yet."} />;
 }

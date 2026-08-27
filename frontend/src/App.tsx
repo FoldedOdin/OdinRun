@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
-import { Link, Navigate, Route, Routes } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Box, LogOut } from "lucide-react";
 import LiveLogs from "./pages/LiveLogs";
 import Dashboard from "./pages/Dashboard";
 import RemediationRules from "./pages/RemediationRules";
@@ -7,66 +8,67 @@ import RunDetail from "./pages/RunDetail";
 import RunsList from "./pages/RunsList";
 import RunnersList from "./pages/RunnersList";
 import Login from "./pages/Login";
+import Settings from "./pages/Settings";
+import AiHistory from "./pages/AiHistory";
+import NotFound from "./pages/NotFound";
+import Support from "./pages/Support";
+import PrivacyPolicy from "./pages/PrivacyPolicy";
+import TermsConditions from "./pages/TermsConditions";
+import Repositories from "./pages/Repositories";
 
 export default function App(): ReactElement {
+  const location = useLocation();
+  const isLoginPage = location.pathname === "/login";
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 selection:bg-cyan-500 selection:text-white">
-      <header className="sticky top-0 z-50 border-b border-slate-800/80 bg-slate-900/90 px-6 py-3.5 backdrop-blur-md shadow-sm">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-tr from-cyan-500 to-blue-600 shadow-md shadow-cyan-500/20">
-              <span className="font-mono text-sm font-bold text-white">⚡</span>
+    <div className="min-h-screen bg-slate-50 text-slate-900 selection:bg-storm-200 selection:text-slate-900 font-sans">
+      {!isLoginPage && (
+        <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/80 px-6 py-3.5 backdrop-blur-md shadow-sm">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <Link to="/runs" className="flex items-center gap-3 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 focus-visible:ring-offset-2 rounded-lg">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-storm-600 shadow-sm transition-transform group-hover:scale-105">
+                  <Box className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h1 className="text-base font-bold tracking-tight text-slate-900 flex items-center gap-2">
+                    PipelineOS
+                    <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 border border-emerald-200">
+                      <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                      Active
+                    </span>
+                  </h1>
+                </div>
+              </Link>
             </div>
-            <div>
-              <h1 className="text-base font-bold tracking-tight text-white flex items-center gap-2">
-                PipelineOS
-                <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400 border border-emerald-500/20">
-                  <span className="mr-1 h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                  Active
-                </span>
-              </h1>
-            </div>
+            <nav className="flex items-center gap-1 text-sm font-medium">
+              <NavLink to="/runs" current={location.pathname}>Runs</NavLink>
+              <NavLink to="/runners" current={location.pathname}>Runners</NavLink>
+              <NavLink to="/dashboard" current={location.pathname}>Dashboard</NavLink>
+              <NavLink to="/repositories" current={location.pathname}>Repositories</NavLink>
+              <NavLink to="/rules" current={location.pathname}>Rules</NavLink>
+              <NavLink to="/history" current={location.pathname}>History</NavLink>
+              <NavLink to="/settings" current={location.pathname}>Settings</NavLink>
+              
+              <button
+                onClick={() => {
+                  void (async () => {
+                    const { logout } = await import("./api/auth");
+                    await logout().catch(() => undefined);
+                    window.location.href = "/login";
+                  })();
+                }}
+                className="ml-4 flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 focus-visible:ring-offset-1"
+                aria-label="Log out"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Logout
+              </button>
+            </nav>
           </div>
-          <nav className="flex items-center gap-1.5 text-sm font-medium">
-            <Link
-              className="rounded-lg px-3 py-1.5 text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
-              to="/runs"
-            >
-              Runs
-            </Link>
-            <Link
-              className="rounded-lg px-3 py-1.5 text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
-              to="/runners"
-            >
-              Runners
-            </Link>
-            <Link
-              className="rounded-lg px-3 py-1.5 text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
-              to="/dashboard"
-            >
-              Dashboard
-            </Link>
-            <Link
-              className="rounded-lg px-3 py-1.5 text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
-              to="/rules"
-            >
-              Rules
-            </Link>
-            <button
-              onClick={() => {
-                void (async () => {
-                  const { logout } = await import("./api/auth");
-                  await logout().catch(() => undefined);
-                  window.location.href = "/login";
-                })();
-              }}
-              className="ml-3 rounded-lg border border-slate-700/80 bg-slate-800/50 px-3.5 py-1.5 text-xs text-slate-300 transition-all hover:bg-rose-500/10 hover:border-rose-500/30 hover:text-rose-300"
-            >
-              Logout
-            </button>
-          </nav>
-        </div>
-      </header>
+        </header>
+      )}
+
       <main className="mx-auto max-w-6xl px-6 py-8">
         <Routes>
           <Route path="/" element={<Navigate to="/runs" replace />} />
@@ -76,9 +78,45 @@ export default function App(): ReactElement {
           <Route path="/runs/:id/logs" element={<LiveLogs />} />
           <Route path="/runners" element={<RunnersList />} />
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/repositories" element={<Repositories />} />
           <Route path="/rules" element={<RemediationRules />} />
+          <Route path="/history" element={<AiHistory />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/support" element={<Support />} />
+          <Route path="/privacy" element={<PrivacyPolicy />} />
+          <Route path="/terms" element={<TermsConditions />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
+
+      {!isLoginPage && (
+        <footer className="mx-auto max-w-6xl px-6 py-8 mt-auto border-t border-slate-200">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+            <p>© {new Date().getFullYear()} PipelineOS. All rights reserved.</p>
+            <div className="flex items-center gap-4">
+              <Link to="/support" className="hover:text-slate-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 rounded">Support</Link>
+              <Link to="/privacy" className="hover:text-slate-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 rounded">Privacy Policy</Link>
+              <Link to="/terms" className="hover:text-slate-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 rounded">Terms of Service</Link>
+            </div>
+          </div>
+        </footer>
+      )}
     </div>
+  );
+}
+
+function NavLink({ to, current, children }: { to: string; current: string; children: React.ReactNode }) {
+  const isActive = current.startsWith(to);
+  return (
+    <Link
+      to={to}
+      className={`rounded-lg px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 focus-visible:ring-offset-1 ${
+        isActive 
+          ? "bg-slate-100 text-slate-900 font-semibold" 
+          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+      }`}
+    >
+      {children}
+    </Link>
   );
 }
