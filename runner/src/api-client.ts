@@ -359,6 +359,21 @@ export async function fetchSecrets(logger: Logger): Promise<Record<string, strin
   return secrets;
 }
 
+export async function fetchPipelineSecrets(pipelineId: string, logger: Logger): Promise<Record<string, string>> {
+  const res = await apiFetch(`/internal/pipelines/${encodeURIComponent(pipelineId)}/secrets`, { method: "GET" });
+  if (!res.ok) {
+    logger.warn({ status: res.status, body: await res.text() }, "failed to fetch pipeline secrets");
+    return {};
+  }
+  const json: unknown = await res.json();
+  if (typeof json !== "object" || json === null) return {};
+  const secrets: Record<string, string> = {};
+  for (const [k, v] of Object.entries(json as Record<string, unknown>)) {
+    if (typeof v === "string") secrets[k] = v;
+  }
+  return secrets;
+}
+
 export async function fetchDiagnosis(
   runId: string,
   stageName: string,

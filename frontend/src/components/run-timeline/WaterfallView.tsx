@@ -4,12 +4,12 @@ import { TimelineStage, StageStatus } from "./types";
 
 const barStyles: Record<StageStatus, { bar: string; ring: string }> = {
   pending: {
-    bar: "bg-slate-100 border-slate-200 text-slate-500",
+    bar: "bg-latte-100 border-latte-300 text-latte-600",
     ring: "ring-slate-200/50",
   },
   running: {
-    bar: "bg-gradient-to-r from-storm-500 to-storm-400 border-storm-500 text-white shadow-sm animate-pulse",
-    ring: "ring-storm-400/50",
+    bar: "bg-gradient-to-r from-latte-500 to-latte-400 border-latte-500 text-white shadow-sm animate-pulse",
+    ring: "ring-latte-400/50",
   },
   success: {
     bar: "bg-gradient-to-r from-emerald-500 to-teal-400 border-emerald-500 text-white shadow-sm",
@@ -126,7 +126,7 @@ export default function WaterfallView({ stages }: { stages: TimelineStage[] }): 
 
   return (
     <div className="space-y-3 pb-2 pt-2">
-      <div className="relative mb-2 ml-[190px] flex h-6 items-center border-b border-slate-200 text-[10px] font-mono text-slate-400">
+      <div className="relative mb-2 ml-[190px] flex h-6 items-center border-b border-latte-300 text-[10px] font-mono text-latte-500">
         {timeTicks.map((tick, idx) => (
           <div
             key={idx}
@@ -146,28 +146,28 @@ export default function WaterfallView({ stages }: { stages: TimelineStage[] }): 
           return (
             <div
               key={item.name}
-              className="group relative flex items-center gap-4 rounded-xl p-1.5 transition-all hover:bg-slate-50"
+              className="group relative flex items-center gap-4 rounded-2xl p-1.5 transition-all hover:bg-latte-50"
               onMouseEnter={() => { setHoveredStage(item.name); }}
               onMouseLeave={() => { setHoveredStage(null); }}
             >
               <div className="flex w-44 items-center justify-between gap-2 pr-2">
-                <span className="truncate font-mono text-xs font-medium text-slate-700">
+                <span className="truncate font-mono text-xs font-medium text-latte-800">
                   {item.name}
                 </span>
                 <StatusBadge status={mapStageStatus(item.status)} />
               </div>
 
-              <div className="relative flex-1 h-7 rounded-lg bg-slate-50 border border-slate-200 overflow-hidden shadow-inner">
+              <div className="relative flex-1 h-7 rounded-2xl bg-latte-50 border border-latte-300 overflow-hidden shadow-inner">
                 {timeTicks.map((tick, idx) => (
                   <div
                     key={idx}
-                    className="absolute top-0 bottom-0 border-r border-slate-200/50 pointer-events-none"
+                    className="absolute top-0 bottom-0 border-r border-latte-300/50 pointer-events-none"
                     style={{ left: `${tick.pct}%` }}
                   />
                 ))}
 
                 <div
-                  className={`absolute top-1 bottom-1 rounded-md border flex items-center justify-between px-2 text-[10px] font-mono font-medium transition-all duration-200 ${style.bar} ${
+                  className={`absolute top-1 bottom-1 rounded-2xl border flex items-center justify-between px-2 text-[10px] font-mono font-medium transition-all duration-200 ${style.bar} ${
                     isHovered ? "ring-2 ring-offset-1 " + style.ring : ""
                   }`}
                   style={{
@@ -178,20 +178,20 @@ export default function WaterfallView({ stages }: { stages: TimelineStage[] }): 
                   <span className="truncate">{item.durationLabel}</span>
                   {item.status === "running" && (
                     <span className="relative flex h-2 w-2">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75"></span>
-                      <span className="relative inline-flex h-2 w-2 rounded-full bg-white"></span>
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/60 backdrop-blur-md ring-1 ring-white/50 opacity-75"></span>
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-white/60 backdrop-blur-md ring-1 ring-white/50"></span>
                     </span>
                   )}
                 </div>
               </div>
 
               {isHovered && (
-                <div className="absolute right-4 top-0 z-30 -translate-y-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg">
-                  <div className="font-semibold text-slate-900">{item.name}</div>
-                  <div className="mt-1 space-y-0.5 text-[11px] font-mono text-slate-500">
+                <div className="absolute right-4 top-0 z-30 -translate-y-full rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-3 py-2 text-xs shadow-lg">
+                  <div className="font-semibold text-latte-950">{item.name}</div>
+                  <div className="mt-1 space-y-0.5 text-[11px] font-mono text-latte-600">
                     <div>Start Offset: +{formatSecondsLabel(item.startSec)}</div>
                     <div>Duration: {item.durationLabel} ({item.durSec.toFixed(1)}s)</div>
-                    <div>Status: <span className="capitalize text-slate-700">{item.status}</span></div>
+                    <div>Status: <span className="capitalize text-latte-800">{item.status}</span></div>
                   </div>
                 </div>
               )}

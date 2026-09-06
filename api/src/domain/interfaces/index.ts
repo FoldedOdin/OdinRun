@@ -10,10 +10,12 @@ export * from "./database/IArtifactRepository.js";
 export * from "./database/IStageFlakinessRepository.js";
 export * from "./database/IAIHistoryRepository.js";
 export * from "./database/ISettingsRepository.js";
+export * from "./database/IPipelineSecretRepository.js";
 export * from "./database/IBackupAdapter.js";
 export * from "./storage/IStorageAdapter.js";
 
 export * from "./storage/ILogStorageAdapter.js";
 export * from "./storage/IArtifactStorageAdapter.js";
+export * from "./storage/ICacheStorageAdapter.js";
 export * from "./secrets/ISecretsAdapter.js";
 export * from "./config/IConfigAdapter.js";

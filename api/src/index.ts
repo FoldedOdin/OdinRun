@@ -9,6 +9,7 @@ import { connectDb } from "./db.js";
 import { startGithubWebhookWorker } from "./services/jobQueue.js";
 import { startStaleRunRecovery } from "./services/staleRunRecovery.js";
 import { attachLogWebSocketServer } from "./ws/logStream.js";
+import { PollingWorker } from "./services/pollingWorker.js";
 
 function createRootLogger(): Logger {
   return pino({
@@ -23,6 +24,8 @@ async function main(): Promise<void> {
   await connectDb(logger);
   const webhookWorker = startGithubWebhookWorker(logger);
   const recovery = startStaleRunRecovery(logger);
+  const pollingWorker = new PollingWorker(logger);
+  void pollingWorker.start();
   const app = createApp(logger);
   const server = http.createServer(app);
   attachLogWebSocketServer(server, logger);
@@ -42,6 +45,7 @@ async function main(): Promise<void> {
     server.close(() => {
       void webhookWorker.stop().catch(() => undefined);
       recovery.stop();
+      pollingWorker.stop();
       clearTimeout(timeout);
       logger.info("api server closed");
       process.exit(0);

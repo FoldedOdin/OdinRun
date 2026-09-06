@@ -156,13 +156,13 @@ export default function RemediationRules(): ReactElement {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-900">Remediation Rules</h2>
-          <p className="text-sm text-slate-500 mt-1">
+          <h2 className="text-2xl font-bold tracking-tight text-latte-950">Remediation Rules</h2>
+          <p className="text-sm text-latte-600 mt-1">
             Track historical success rates and isolate ineffective auto-remediation rules.
           </p>
         </div>
         <Link
-          className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400"
+          className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-4 py-2 text-sm font-medium text-latte-800 transition-colors hover:bg-latte-50 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400"
           to="/dashboard"
         >
           Dashboard
@@ -171,43 +171,43 @@ export default function RemediationRules(): ReactElement {
 
       {/* Overview KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Rules</div>
-          <div className="mt-2 text-3xl font-bold text-slate-900">{summaryMetrics.total}</div>
+        <div className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-5 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-latte-600">Total Rules</div>
+          <div className="mt-2 text-3xl font-bold text-latte-950">{summaryMetrics.total}</div>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">Active Rules</div>
+        <div className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-5 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-latte-600">Active Rules</div>
           <div className="mt-2 text-3xl font-bold text-emerald-600">{summaryMetrics.active}</div>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+        <div className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-5 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-latte-600">
             Auto-Isolated Rules
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-3xl font-bold text-rose-600">{summaryMetrics.isolated}</span>
-            <span className="text-xs text-slate-500 font-medium">Below threshold</span>
+            <span className="text-xs text-latte-600 font-medium">Below threshold</span>
           </div>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+        <div className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-5 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-latte-600">
             Avg Success Rate
           </div>
-          <div className="mt-2 text-3xl font-bold text-storm-600">
+          <div className="mt-2 text-3xl font-bold text-latte-700">
             {summaryMetrics.avgSuccessRate.toFixed(1)}%
           </div>
         </div>
       </div>
 
       {/* Filter / Search Bar */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <label className="block text-sm font-medium text-slate-700" htmlFor="pipelineId">
+      <div className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-5 shadow-sm">
+        <label className="block text-sm font-medium text-latte-800" htmlFor="pipelineId">
           Filter by Pipeline ID
         </label>
         <div className="mt-2 flex flex-wrap gap-3">
           <input
             id="pipelineId"
             list="pipelines-list"
-            className="min-w-[260px] flex-1 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400"
+            className="min-w-[260px] flex-1 rounded-2xl border border-latte-300 bg-latte-50 px-4 py-2 text-sm text-latte-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400"
             placeholder="e.g. owner/repo"
             defaultValue={pipelineId}
             onKeyDown={(e) => {
@@ -224,7 +224,7 @@ export default function RemediationRules(): ReactElement {
           </datalist>
           <button
             type="button"
-            className="rounded-lg bg-storm-600 px-5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-storm-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400"
+            className="rounded-2xl bg-latte-700 px-5 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-latte-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400"
             onClick={() => {
               const el = document.getElementById("pipelineId") as HTMLInputElement | null;
               const v = el?.value.trim() ?? "";
@@ -235,7 +235,7 @@ export default function RemediationRules(): ReactElement {
           </button>
           <button
             type="button"
-            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400"
+            className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-4 py-2 text-sm font-medium text-latte-800 shadow-sm transition-colors hover:bg-latte-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400"
             onClick={() => void load()}
           >
             Refresh
@@ -244,22 +244,22 @@ export default function RemediationRules(): ReactElement {
       </div>
 
       {error !== undefined ? (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
           {error}
         </div>
       ) : null}
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h3 className="text-lg font-semibold text-slate-900">Rule Configuration & Efficiency</h3>
-            <p className="text-sm text-slate-500 mt-1">
+            <h3 className="text-lg font-semibold text-latte-950">Rule Configuration & Efficiency</h3>
+            <p className="text-sm text-latte-600 mt-1">
               Rules with success rates below threshold will be isolated automatically.
             </p>
           </div>
           <button
             type="button"
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            className="rounded-2xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-emerald-700 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
             disabled={creating}
             onClick={() => {
               setCreating(true);
@@ -292,15 +292,15 @@ export default function RemediationRules(): ReactElement {
       </div>
 
       {rules === undefined ? (
-        <p className="text-sm text-slate-500">Loading rules…</p>
+        <p className="text-sm text-latte-600">Loading rules…</p>
       ) : sorted.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-8 text-center text-sm text-slate-500">
+        <div className="rounded-2xl border border-latte-300 bg-latte-50 p-8 text-center text-sm text-latte-600">
           No remediation rules found. Create one using the button above.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <table className="min-w-full text-left text-sm text-slate-700">
-            <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-500 border-b border-slate-200">
+        <div className="overflow-x-auto rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 shadow-sm">
+          <table className="min-w-full text-left text-sm text-latte-800">
+            <thead className="bg-latte-50 text-xs font-semibold uppercase text-latte-600 border-b border-latte-300">
               <tr>
                 <th className="px-5 py-4">Rule Name</th>
                 <th className="px-5 py-4">Status</th>
@@ -330,10 +330,10 @@ export default function RemediationRules(): ReactElement {
                 }
 
                 return (
-                  <tr key={r.id} className="hover:bg-slate-50/50 transition-colors">
+                  <tr key={r.id} className="hover:bg-latte-50/50 transition-colors">
                     <td className="px-5 py-4">
-                      <div className="font-semibold text-slate-900">{r.name}</div>
-                      <div className="text-xs text-slate-500 font-mono mt-1">{r.id}</div>
+                      <div className="font-semibold text-latte-950">{r.name}</div>
+                      <div className="text-xs text-latte-600 font-mono mt-1">{r.id}</div>
                     </td>
                     <td className="px-5 py-4">
                       {isAutoIsolated ? (
@@ -347,18 +347,18 @@ export default function RemediationRules(): ReactElement {
                           Active
                         </span>
                       ) : (
-                        <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 border border-slate-200">
+                        <span className="inline-flex items-center rounded-full bg-latte-100 px-2.5 py-1 text-xs font-medium text-latte-700 border border-latte-300">
                           Disabled
                         </span>
                       )}
                     </td>
-                    <td className="px-5 py-4 text-xs text-slate-600 space-y-1">
-                      <div><span className="text-slate-500 font-medium">Pipeline:</span> {r.match.pipelineId ?? "All"}</div>
-                      <div><span className="text-slate-500 font-medium">Stage:</span> {r.match.stageName ?? "All"}</div>
-                      <div><span className="text-slate-500 font-medium">Patterns:</span> {r.match.anyPatterns.join(", ") || "—"}</div>
+                    <td className="px-5 py-4 text-xs text-latte-700 space-y-1">
+                      <div><span className="text-latte-600 font-medium">Pipeline:</span> {r.match.pipelineId ?? "All"}</div>
+                      <div><span className="text-latte-600 font-medium">Stage:</span> {r.match.stageName ?? "All"}</div>
+                      <div><span className="text-latte-600 font-medium">Patterns:</span> {r.match.anyPatterns.join(", ") || "—"}</div>
                     </td>
-                    <td className="px-5 py-4 text-xs text-slate-700 font-mono font-medium">
-                      <span className="rounded-md bg-slate-100 px-2.5 py-1 border border-slate-200">
+                    <td className="px-5 py-4 text-xs text-latte-800 font-mono font-medium">
+                      <span className="rounded-2xl bg-latte-100 px-2.5 py-1 border border-latte-300">
                         {r.action.type.toUpperCase()} (x{r.action.maxAttempts})
                       </span>
                     </td>
@@ -366,23 +366,23 @@ export default function RemediationRules(): ReactElement {
                       <div className="space-y-2">
                         <div className="flex items-center justify-between text-xs">
                           <span className={`font-semibold ${textColor}`}>{successPct}% Success</span>
-                          <span className="text-slate-500 font-mono text-[11px] font-medium">
+                          <span className="text-latte-600 font-mono text-[11px] font-medium">
                             {r.stats.saves}/{r.stats.attempts} Saves
                           </span>
                         </div>
 
                         {/* Progress Bar Visualization */}
-                        <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                        <div className="h-2 w-full rounded-full bg-latte-100 overflow-hidden">
                           <div
                             className={`h-full ${barColor} transition-all duration-500 rounded-full`}
                             style={{ width: `${Math.min(100, Math.max(0, r.stats.attempts > 0 ? r.stats.successRate * 100 : 0))}%` }}
                           ></div>
                         </div>
 
-                        <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 font-medium">
+                        <div className="flex items-center justify-between text-[11px] text-latte-600 pt-1 font-medium">
                           <span>Failures: {r.stats.failures}</span>
                           {r.auto.enabled && (
-                            <span className="text-storm-600">
+                            <span className="text-latte-700">
                               Threshold: &lt;{(r.auto.disableBelowSuccessRate * 100).toFixed(0)}%
                             </span>
                           )}
@@ -392,7 +392,7 @@ export default function RemediationRules(): ReactElement {
                     <td className="px-5 py-4 text-right">
                       <button
                         type="button"
-                        className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+                        className="rounded-2xl border border-rose-200 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-3 py-1.5 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
                         onClick={() => {
                           void (async () => {
                             try {

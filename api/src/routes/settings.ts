@@ -7,7 +7,7 @@ export const settingsRouter = Router();
 // Only allow authenticated users
 settingsRouter.use(requireAuth);
 
-settingsRouter.get("/", async (req, res) => {
+settingsRouter.get("/", async (_req, res) => {
   try {
     const settings = await container.persistence.settingsRepository.getAll();
     if (typeof settings.github_pat === "string") {

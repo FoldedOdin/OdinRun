@@ -16,6 +16,7 @@ import type {
   IRemediationHistoryRepository,
   IAIHistoryRepository,
   ISettingsRepository,
+  IPipelineSecretRepository,
 } from "../../../../domain/index.js";
 import {
   SqliteRunRepository,
@@ -29,6 +30,7 @@ import {
   SqliteRemediationHistoryRepository,
   SqliteAIHistoryRepository,
   SqliteSettingsRepository,
+  SqlitePipelineSecretRepository,
 } from "./repositories/index.js";
 import { MigrationRunner } from "./MigrationRunner.js";
 import { SeedRunner } from "./SeedRunner.js";
@@ -57,6 +59,7 @@ export class SqlitePersistenceAdapter implements IPersistenceAdapter {
   private _remediationHistoryRepository: IRemediationHistoryRepository | null = null;
   private _aiHistoryRepository: IAIHistoryRepository | null = null;
   private _settingsRepository: ISettingsRepository | null = null;
+  private _pipelineSecretRepository: IPipelineSecretRepository | null = null;
 
   constructor(configOrPath?: string | { getSqlitePath(): string }, existingDb?: Database) {
     if (existingDb) {
@@ -90,6 +93,7 @@ export class SqlitePersistenceAdapter implements IPersistenceAdapter {
     this._remediationHistoryRepository = new SqliteRemediationHistoryRepository(db);
     this._aiHistoryRepository = new SqliteAIHistoryRepository(db);
     this._settingsRepository = new SqliteSettingsRepository(db);
+    this._pipelineSecretRepository = new SqlitePipelineSecretRepository(db);
     this.migrationRunner = new MigrationRunner(db);
     this.seedRunner = new SeedRunner(db);
   }
@@ -151,6 +155,11 @@ export class SqlitePersistenceAdapter implements IPersistenceAdapter {
   get settingsRepository(): ISettingsRepository {
     if (!this._settingsRepository) throw new Error("Not connected");
     return this._settingsRepository;
+  }
+
+  get pipelineSecretRepository(): IPipelineSecretRepository {
+    if (!this._pipelineSecretRepository) throw new Error("Not connected");
+    return this._pipelineSecretRepository;
   }
 
   getRawDatabase(): Database | null {

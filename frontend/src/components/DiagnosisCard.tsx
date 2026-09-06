@@ -60,67 +60,67 @@ export default function DiagnosisCard(props: DiagnosisCardProps): ReactElement {
   };
 
   return (
-    <div className="mt-3 rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    <div className="mt-3 rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 shadow-sm overflow-hidden">
       <button
         type="button"
-        className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:bg-slate-50"
+        className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-medium text-latte-800 hover:bg-latte-50 transition-colors focus-visible:outline-none focus-visible:bg-latte-50"
         onClick={handleToggle}
       >
         <span className="flex items-center gap-2 font-semibold">
-          <Bot className="w-4 h-4 text-storm-600" /> AI Diagnosis
+          <Bot className="w-4 h-4 text-latte-700" /> AI Diagnosis
           {status === "failed" ? (
-            <span className="ml-1 inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700 border border-rose-200">
+            <span className="ml-1 inline-flex items-center gap-1 rounded-2xl bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700 border border-rose-200">
               <AlertCircle className="w-3 h-3" />
               Failed Stage
             </span>
           ) : null}
         </span>
-        <span className="text-slate-400">
+        <span className="text-latte-500">
           {open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
         </span>
       </button>
 
       {open ? (
-        <div className="border-t border-slate-100 p-4 space-y-4 text-sm text-slate-700 bg-slate-50/50">
+        <div className="border-t border-latte-200 p-4 space-y-4 text-sm text-latte-800 bg-latte-50/50">
           {loading ? (
-            <div className="flex items-center space-x-2 text-slate-500">
-              <span className="h-4 w-4 rounded-full border-2 border-storm-400 border-t-transparent animate-spin"></span>
+            <div className="flex items-center space-x-2 text-latte-600">
+              <span className="h-4 w-4 rounded-full border-2 border-latte-400 border-t-transparent animate-spin"></span>
               <span>Consulting AI Model...</span>
             </div>
           ) : null}
 
           {error !== undefined && !loading && !aiData ? (
-            <p className="text-xs text-slate-500 italic">{error}</p>
+            <p className="text-xs text-latte-600 italic">{error}</p>
           ) : null}
 
           {aiData?.diagnosis && !loading ? (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-latte-300 pb-3">
                 <div>
-                  <span className="text-xs text-slate-500 uppercase tracking-wider font-semibold">Category</span>
-                  <p className="text-base font-bold text-storm-600">{aiData.diagnosis.category}</p>
+                  <span className="text-xs text-latte-600 uppercase tracking-wider font-semibold">Category</span>
+                  <p className="text-base font-bold text-latte-700">{aiData.diagnosis.category}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   {aiData.provider && aiData.model ? (
-                    <span className="flex items-center gap-1 rounded-md bg-slate-100 px-2.5 py-1 text-xs font-mono text-slate-600 border border-slate-200">
+                    <span className="flex items-center gap-1 rounded-2xl bg-latte-100 px-2.5 py-1 text-xs font-mono text-latte-700 border border-latte-300">
                       <Zap className="w-3 h-3" /> {aiData.provider}:{aiData.model}
                     </span>
                   ) : null}
-                  <span className="rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                  <span className="rounded-2xl bg-amber-50 border border-amber-200 px-2.5 py-1 text-xs font-semibold text-amber-700">
                     Confidence: {aiData.diagnosis.confidence}%
                   </span>
                 </div>
               </div>
 
               <div>
-                <h5 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Summary</h5>
-                <p className="text-slate-700">{aiData.diagnosis.summary}</p>
+                <h5 className="text-xs font-semibold uppercase tracking-wider text-latte-600 mb-1">Summary</h5>
+                <p className="text-latte-800">{aiData.diagnosis.summary}</p>
               </div>
 
               {aiData.diagnosis.probableCause ? (
                 <div>
-                  <h5 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Probable Cause</h5>
-                  <p className="font-mono text-xs text-rose-700 bg-rose-50 p-2.5 rounded-lg border border-rose-100">
+                  <h5 className="text-xs font-semibold uppercase tracking-wider text-latte-600 mb-1">Probable Cause</h5>
+                  <p className="font-mono text-xs text-rose-700 bg-rose-50 p-2.5 rounded-2xl border border-rose-100">
                     {aiData.diagnosis.probableCause}
                   </p>
                 </div>
@@ -128,8 +128,8 @@ export default function DiagnosisCard(props: DiagnosisCardProps): ReactElement {
 
               {aiData.diagnosis.explanation ? (
                 <div>
-                  <h5 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Explanation</h5>
-                  <p className="text-xs text-slate-600 leading-relaxed border-l-2 border-storm-300 pl-3 py-0.5">
+                  <h5 className="text-xs font-semibold uppercase tracking-wider text-latte-600 mb-1">Explanation</h5>
+                  <p className="text-xs text-latte-700 leading-relaxed border-l-2 border-latte-300 pl-3 py-0.5">
                     {aiData.diagnosis.explanation}
                   </p>
                 </div>
@@ -137,8 +137,8 @@ export default function DiagnosisCard(props: DiagnosisCardProps): ReactElement {
 
               {aiData.diagnosis.suggestedActions.length > 0 ? (
                 <div>
-                  <h5 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Suggested Actions</h5>
-                  <ul className="space-y-1 text-xs text-slate-700">
+                  <h5 className="text-xs font-semibold uppercase tracking-wider text-latte-600 mb-1.5">Suggested Actions</h5>
+                  <ul className="space-y-1 text-xs text-latte-800">
                     {aiData.diagnosis.suggestedActions.map((action, idx) => (
                       <li key={idx} className="flex items-start gap-2">
                         <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -149,17 +149,17 @@ export default function DiagnosisCard(props: DiagnosisCardProps): ReactElement {
                 </div>
               ) : null}
 
-              <div className="pt-4 mt-4 flex items-center justify-between border-t border-slate-200">
+              <div className="pt-4 mt-4 flex items-center justify-between border-t border-latte-300">
                 <button
                   type="button"
-                  className="text-xs font-medium text-storm-600 hover:text-storm-700 hover:underline flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 rounded"
+                  className="text-xs font-medium text-latte-700 hover:text-latte-800 hover:underline flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400 rounded"
                   onClick={() => void load()}
                 >
                   <RefreshCw className="w-3.5 h-3.5" /> Refresh Diagnosis
                 </button>
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-storm-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-all hover:bg-storm-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 focus-visible:ring-offset-2"
+                  className="inline-flex items-center gap-1.5 rounded-2xl bg-latte-700 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-all hover:bg-latte-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400 focus-visible:ring-offset-2"
                   onClick={() => {
                     void (async () => {
                       try {

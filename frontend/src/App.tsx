@@ -15,25 +15,26 @@ import Support from "./pages/Support";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import TermsConditions from "./pages/TermsConditions";
 import Repositories from "./pages/Repositories";
+import PipelineSecrets from "./pages/PipelineSecrets";
 
 export default function App(): ReactElement {
   const location = useLocation();
   const isLoginPage = location.pathname === "/login";
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 selection:bg-storm-200 selection:text-slate-900 font-sans">
+    <div className="min-h-screen bg-latte-50 text-latte-950 selection:bg-latte-200 selection:text-latte-950 font-sans">
       {!isLoginPage && (
-        <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/80 px-6 py-3.5 backdrop-blur-md shadow-sm">
+        <header className="sticky top-0 z-50 border-b border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50/80 px-6 py-3.5 backdrop-blur-md shadow-sm">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <Link to="/runs" className="flex items-center gap-3 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 focus-visible:ring-offset-2 rounded-lg">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-storm-600 shadow-sm transition-transform group-hover:scale-105">
+              <Link to="/runs" className="flex items-center gap-3 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400 focus-visible:ring-offset-2 rounded-2xl">
+                <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-latte-700 shadow-sm transition-transform group-hover:scale-105">
                   <Box className="w-5 h-5 text-white" />
                 </div>
                 <div>
-                  <h1 className="text-base font-bold tracking-tight text-slate-900 flex items-center gap-2">
+                  <h1 className="text-base font-bold tracking-tight text-latte-950 flex items-center gap-2">
                     PipelineOS
-                    <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 border border-emerald-200">
+                    <span className="inline-flex items-center rounded-2xl bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 border border-emerald-200">
                       <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
                       Active
                     </span>
@@ -58,7 +59,7 @@ export default function App(): ReactElement {
                     window.location.href = "/login";
                   })();
                 }}
-                className="ml-4 flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 focus-visible:ring-offset-1"
+                className="ml-4 flex items-center gap-1.5 rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-3 py-1.5 text-xs font-medium text-latte-700 shadow-sm transition-all hover:bg-latte-50 hover:text-latte-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400 focus-visible:ring-offset-1"
                 aria-label="Log out"
               >
                 <LogOut className="w-3.5 h-3.5" />
@@ -79,6 +80,7 @@ export default function App(): ReactElement {
           <Route path="/runners" element={<RunnersList />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/repositories" element={<Repositories />} />
+          <Route path="/repositories/:id/secrets" element={<PipelineSecrets />} />
           <Route path="/rules" element={<RemediationRules />} />
           <Route path="/history" element={<AiHistory />} />
           <Route path="/settings" element={<Settings />} />
@@ -90,13 +92,13 @@ export default function App(): ReactElement {
       </main>
 
       {!isLoginPage && (
-        <footer className="mx-auto max-w-6xl px-6 py-8 mt-auto border-t border-slate-200">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+        <footer className="mx-auto max-w-6xl px-6 py-8 mt-auto border-t border-latte-300">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-latte-600">
             <p>© {new Date().getFullYear()} PipelineOS. All rights reserved.</p>
             <div className="flex items-center gap-4">
-              <Link to="/support" className="hover:text-slate-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 rounded">Support</Link>
-              <Link to="/privacy" className="hover:text-slate-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 rounded">Privacy Policy</Link>
-              <Link to="/terms" className="hover:text-slate-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 rounded">Terms of Service</Link>
+              <Link to="/support" className="hover:text-latte-950 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400 rounded">Support</Link>
+              <Link to="/privacy" className="hover:text-latte-950 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400 rounded">Privacy Policy</Link>
+              <Link to="/terms" className="hover:text-latte-950 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400 rounded">Terms of Service</Link>
             </div>
           </div>
         </footer>
@@ -110,10 +112,10 @@ function NavLink({ to, current, children }: { to: string; current: string; child
   return (
     <Link
       to={to}
-      className={`rounded-lg px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 focus-visible:ring-offset-1 ${
+      className={`rounded-2xl px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400 focus-visible:ring-offset-1 ${
         isActive 
-          ? "bg-slate-100 text-slate-900 font-semibold" 
-          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+          ? "bg-latte-100 text-latte-950 font-semibold" 
+          : "text-latte-700 hover:bg-latte-100 hover:text-latte-950"
       }`}
     >
       {children}

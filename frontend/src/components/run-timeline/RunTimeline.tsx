@@ -10,54 +10,54 @@ export default function RunTimeline({ run }: { run: RunView }): React.ReactEleme
 
   if (run.stages.length === 0) {
     return (
-      <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">
+      <div className="rounded-2xl border border-latte-300 bg-latte-50 p-4 text-sm text-latte-600">
         No stages yet. If this run is queued/running, open live logs to watch stages appear.
       </div>
     );
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+    <section className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-5 shadow-sm">
+      <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-latte-200 pb-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-storm-50 text-storm-600">
+          <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-latte-50 text-latte-700">
             <GitCommit className="h-5 w-5" />
           </div>
           <div>
-            <h3 className="text-base font-semibold text-slate-900 tracking-tight">Execution Timeline</h3>
-            <p className="text-xs text-slate-500">
+            <h3 className="text-base font-semibold text-latte-950 tracking-tight">Execution Timeline</h3>
+            <p className="text-xs text-latte-600">
               Interactive timeline, debugging, and stage performance
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1">
+        <div className="flex items-center gap-1 rounded-2xl border border-latte-300 bg-latte-50 p-1">
           <button
             onClick={() => { setViewMode("interactive"); }}
-            className={`flex items-center justify-center flex-1 sm:flex-none gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 ${
+            className={`flex items-center justify-center flex-1 sm:flex-none gap-1.5 rounded-2xl px-3 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400 ${
               viewMode === "interactive"
-                ? "bg-white text-slate-900 shadow-sm font-semibold border border-slate-200/50"
-                : "text-slate-500 hover:text-slate-700 hover:bg-slate-100/50"
+                ? "bg-white/60 backdrop-blur-md ring-1 ring-white/50 text-latte-950 shadow-sm font-semibold border border-latte-300/50"
+                : "text-latte-600 hover:text-latte-800 hover:bg-latte-100/50"
             }`}
           >
             Interactive
           </button>
           <button
             onClick={() => { setViewMode("waterfall"); }}
-            className={`flex items-center justify-center flex-1 sm:flex-none gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 ${
+            className={`flex items-center justify-center flex-1 sm:flex-none gap-1.5 rounded-2xl px-3 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400 ${
               viewMode === "waterfall"
-                ? "bg-white text-slate-900 shadow-sm font-semibold border border-slate-200/50"
-                : "text-slate-500 hover:text-slate-700 hover:bg-slate-100/50"
+                ? "bg-white/60 backdrop-blur-md ring-1 ring-white/50 text-latte-950 shadow-sm font-semibold border border-latte-300/50"
+                : "text-latte-600 hover:text-latte-800 hover:bg-latte-100/50"
             }`}
           >
             Waterfall
           </button>
           <button
             onClick={() => { setViewMode("flow"); }}
-            className={`flex items-center justify-center flex-1 sm:flex-none gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 ${
+            className={`flex items-center justify-center flex-1 sm:flex-none gap-1.5 rounded-2xl px-3 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400 ${
               viewMode === "flow"
-                ? "bg-white text-slate-900 shadow-sm font-semibold border border-slate-200/50"
-                : "text-slate-500 hover:text-slate-700 hover:bg-slate-100/50"
+                ? "bg-white/60 backdrop-blur-md ring-1 ring-white/50 text-latte-950 shadow-sm font-semibold border border-latte-300/50"
+                : "text-latte-600 hover:text-latte-800 hover:bg-latte-100/50"
             }`}
           >
             Flow

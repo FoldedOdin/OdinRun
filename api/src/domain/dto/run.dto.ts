@@ -1,6 +1,6 @@
 import type { StageDTO } from "./stage.dto.js";
 
-export type RunEvent = "push" | "pull_request";
+export type RunEvent = "push" | "pull_request" | "manual";
 export type RunStatus = "queued" | "running" | "success" | "failed" | "cancelled";
 
 export interface RemediationAttemptDTO {

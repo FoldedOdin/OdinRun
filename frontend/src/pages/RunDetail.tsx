@@ -7,6 +7,7 @@ import { TelemetryDashboard } from "../components/TelemetryDashboard";
 import { useLogStream } from "../hooks/useLogStream";
 import RunTimeline from "../components/run-timeline/RunTimeline";
 import { RunView, RunStatus, StageStatus, StageView } from "../components/run-timeline/types";
+import { RunArtifacts } from "../components/runs/RunArtifacts";
 
 
 
@@ -157,13 +158,13 @@ export default function RunDetail(): ReactElement {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900">Run detail</h2>
-          <p className="text-sm text-slate-500">Run id: {id ?? "unknown"}</p>
+          <h2 className="text-xl font-semibold text-latte-950">Run detail</h2>
+          <p className="text-sm text-latte-600">Run id: {id ?? "unknown"}</p>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
-            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+            className="rounded-2xl bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
             disabled={id === undefined || replayStatus === "Queueing replay…"}
             onClick={() => {
               if (id === undefined) return;
@@ -191,13 +192,13 @@ export default function RunDetail(): ReactElement {
             Replay
           </button>
           <Link
-            className="rounded-lg bg-storm-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-storm-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400"
+            className="rounded-2xl bg-latte-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-latte-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400"
             to={`/runs/${id ?? ""}/logs`}
           >
             View live logs
           </Link>
           <Link
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400"
+            className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-3 py-1.5 text-sm font-medium text-latte-800 hover:bg-latte-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400"
             to="/runs"
           >
             Back
@@ -206,14 +207,14 @@ export default function RunDetail(): ReactElement {
       </div>
 
       {error !== undefined ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <p className="font-medium">Could not load run</p>
           <p className="text-amber-700">{error}</p>
         </div>
       ) : null}
 
       {replayStatus !== undefined ? (
-        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+        <div className="rounded-2xl border border-latte-300 bg-latte-50 p-3 text-sm text-latte-800">
           {replayStatus}
         </div>
       ) : null}
@@ -223,7 +224,7 @@ export default function RunDetail(): ReactElement {
             const run = parseRun(payload);
             if (run === null) {
               return (
-                <pre className="max-h-64 overflow-auto rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
+                <pre className="max-h-64 overflow-auto rounded-2xl border border-latte-300 bg-latte-50 p-4 text-xs text-latte-800">
                   {JSON.stringify(payload, null, 2)}
                 </pre>
               );
@@ -231,22 +232,22 @@ export default function RunDetail(): ReactElement {
 
             return (
               <div className="space-y-6">
-                <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-5 mb-5">
+                <div className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 shadow-sm p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-latte-200 pb-5 mb-5">
                     <div className="space-y-1.5">
-                      <p className="text-sm text-slate-600">
-                        <span className="text-slate-500 font-medium">Pipeline:</span>{" "}
-                        <span className="font-semibold text-slate-900">{run.pipelineId}</span>
+                      <p className="text-sm text-latte-700">
+                        <span className="text-latte-600 font-medium">Pipeline:</span>{" "}
+                        <span className="font-semibold text-latte-950">{run.pipelineId}</span>
                       </p>
-                      <p className="text-sm text-slate-600">
-                        <span className="text-slate-500 font-medium">Branch:</span>{" "}
-                        <span className="font-mono text-slate-900">{run.branch}</span>
+                      <p className="text-sm text-latte-700">
+                        <span className="text-latte-600 font-medium">Branch:</span>{" "}
+                        <span className="font-mono text-latte-950">{run.branch}</span>
                         <span className="mx-2 text-slate-300">·</span>
-                        <span className="text-slate-500 font-medium">Commit:</span>{" "}
-                        <span className="font-mono text-slate-900">{run.commitSha.slice(0, 12)}</span>
+                        <span className="text-latte-600 font-medium">Commit:</span>{" "}
+                        <span className="font-mono text-latte-950">{run.commitSha.slice(0, 12)}</span>
                       </p>
-                      <p className="text-sm text-slate-600">
-                        <span className="text-slate-500 font-medium">Triggered by:</span> {run.triggeredBy}
+                      <p className="text-sm text-latte-700">
+                        <span className="text-latte-600 font-medium">Triggered by:</span> {run.triggeredBy}
                       </p>
                     </div>
                     <StatusBadge status={run.status} />
@@ -255,8 +256,8 @@ export default function RunDetail(): ReactElement {
                   {/* Run Overview Summary */}
                   <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6 text-sm">
                     <div>
-                      <p className="text-slate-500 font-medium mb-1">Duration</p>
-                      <p className="font-mono text-slate-900 font-medium">
+                      <p className="text-latte-600 font-medium mb-1">Duration</p>
+                      <p className="font-mono text-latte-950 font-medium">
                         {(() => {
                           let totalMs = 0;
                           run.stages.forEach(s => totalMs += s.durationMs ?? 0);
@@ -265,26 +266,26 @@ export default function RunDetail(): ReactElement {
                       </p>
                     </div>
                     <div>
-                      <p className="text-slate-500 font-medium mb-1">Stages</p>
-                      <p className="font-mono text-slate-900 font-medium">{run.stages.length}</p>
+                      <p className="text-latte-600 font-medium mb-1">Stages</p>
+                      <p className="font-mono text-latte-950 font-medium">{run.stages.length}</p>
                     </div>
                     <div>
-                      <p className="text-slate-500 font-medium mb-1">Retries</p>
-                      <p className="font-mono text-slate-900 font-medium">0</p>
+                      <p className="text-latte-600 font-medium mb-1">Retries</p>
+                      <p className="font-mono text-latte-950 font-medium">0</p>
                     </div>
                     <div>
-                      <p className="text-slate-500 font-medium mb-1">Remediations</p>
-                      <p className="font-mono text-slate-900 font-medium">0</p>
+                      <p className="text-latte-600 font-medium mb-1">Remediations</p>
+                      <p className="font-mono text-latte-950 font-medium">0</p>
                     </div>
                     <div>
-                      <p className="text-slate-500 font-medium mb-1">AI Diagnoses</p>
-                      <p className="font-mono text-slate-900 font-medium">
+                      <p className="text-latte-600 font-medium mb-1">AI Diagnoses</p>
+                      <p className="font-mono text-latte-950 font-medium">
                         {run.stages.filter(s => s.status === "failed").length}
                       </p>
                     </div>
                     <div>
-                      <p className="text-slate-500 font-medium mb-1">Runner</p>
-                      <p className="font-mono text-slate-900 font-medium">runner-01</p>
+                      <p className="text-latte-600 font-medium mb-1">Runner</p>
+                      <p className="font-mono text-latte-950 font-medium">runner-01</p>
                     </div>
                   </div>
                 </div>
@@ -301,6 +302,7 @@ export default function RunDetail(): ReactElement {
                   }))}
                 />
 
+                <RunArtifacts runId={run.id} />
                 <RunTimeline run={run} />
               </div>
             );

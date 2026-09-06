@@ -9,3 +9,4 @@ export * from "./SqliteArtifactRepository.js";
 export * from "./SqliteRemediationHistoryRepository.js";
 export * from "./SqliteAIHistoryRepository.js";
 export * from "./SqliteSettingsRepository.js";
+export * from "./SqlitePipelineSecretRepository.js";

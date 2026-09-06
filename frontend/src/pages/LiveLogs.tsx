@@ -24,13 +24,13 @@ export default function LiveLogs(): ReactElement {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold text-white">Live logs</h2>
-          <p className="text-sm text-slate-400">Run id: {id ?? "unknown"}</p>
+          <h2 className="text-xl font-semibold text-latte-900">Live logs</h2>
+          <p className="text-sm text-latte-500">Run id: {id ?? "unknown"}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            className="rounded-md border border-slate-700 px-3 py-1.5 text-sm text-white hover:bg-slate-800"
+            className="rounded-2xl border border-latte-300 px-3 py-1.5 text-sm text-latte-900 hover:bg-latte-200"
             onClick={() => {
               if (pausedLines === null) {
                 setPausedLines(liveLines);
@@ -43,7 +43,7 @@ export default function LiveLogs(): ReactElement {
           </button>
           <button
             type="button"
-            className="rounded-md border border-slate-700 px-3 py-1.5 text-sm text-white hover:bg-slate-800"
+            className="rounded-2xl border border-latte-300 px-3 py-1.5 text-sm text-latte-900 hover:bg-latte-200"
             onClick={() => {
               setPausedLines(null);
               reconnect();
@@ -54,30 +54,30 @@ export default function LiveLogs(): ReactElement {
         </div>
       </div>
 
-      <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3 text-sm text-slate-300">
+      <div className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md p-3 text-sm text-latte-800">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p>
-            Status: <span className="font-mono text-white">{state.status}</span>
-            {pausedLines !== null ? <span className="ml-2 text-amber-300">paused view</span> : null}
+            Status: <span className="font-mono text-latte-900">{state.status}</span>
+            {pausedLines !== null ? <span className="ml-2 text-amber-600">paused view</span> : null}
           </p>
-          <p className="font-mono text-xs text-slate-500">
+          <p className="font-mono text-xs text-latte-600">
             showing {String(filteredLines.length)} / {String(displayLines.length)}
           </p>
         </div>
-        {state.status === "error" ? <p className="text-amber-200">{state.message}</p> : null}
-        {state.status === "closed" ? <p className="text-slate-400">{state.reason}</p> : null}
+        {state.status === "error" ? <p className="text-amber-700">{state.message}</p> : null}
+        {state.status === "closed" ? <p className="text-latte-500">{state.reason}</p> : null}
       </div>
 
-      <div className="rounded-lg border border-slate-800 bg-slate-950/40 p-3">
+      <div className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md p-3">
         <label
-          className="block text-xs font-medium uppercase tracking-wide text-slate-500"
+          className="block text-xs font-medium uppercase tracking-wide text-latte-600"
           htmlFor="logSearch"
         >
           Search logs
         </label>
         <input
           id="logSearch"
-          className="mt-2 w-full rounded-md border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-sm text-white"
+          className="mt-2 w-full rounded-2xl border border-latte-300 bg-white/40 px-3 py-2 font-mono text-sm text-latte-900"
           placeholder="stage name, error text, package name..."
           value={query}
           onChange={(event) => {

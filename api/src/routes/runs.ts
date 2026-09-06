@@ -132,3 +132,41 @@ runsRouter.get("/api/runs/:id/stages/:stageName/ai-diagnosis", async (req, res, 
     next(err);
   }
 });
+
+runsRouter.get("/api/runs/:id/artifacts", async (req, res, next) => {
+  try {
+    const artifacts = await container.persistence.artifactRepository.findByRunId(req.params.id);
+    res.status(200).json(artifacts);
+  } catch (err) {
+    next(err);
+  }
+});
+
+runsRouter.get("/api/artifacts/:artifactId/download", async (req, res, next) => {
+  try {
+    const artifact = await container.persistence.artifactRepository.findById(req.params.artifactId);
+    if (!artifact) {
+      res.status(404).json({ error: "not_found" });
+      return;
+    }
+
+    const run = await container.persistence.runRepository.findById(artifact.runId);
+    if (!run) {
+      res.status(404).json({ error: "run_not_found" });
+      return;
+    }
+
+    res.setHeader("Content-Type", artifact.contentType || "application/octet-stream");
+    res.setHeader("Content-Disposition", `attachment; filename="${artifact.name}"`);
+
+    const stream = await container.artifactStorage.getArtifactStream(
+      run.pipelineId,
+      run.id,
+      artifact.stageName,
+      artifact.name,
+    );
+    stream.pipe(res);
+  } catch (err) {
+    next(err);
+  }
+});

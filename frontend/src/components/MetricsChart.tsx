@@ -73,7 +73,7 @@ export const MetricsChart: React.FC<MetricsChartProps> = ({
   const ticks = [0, 0.25, 0.5, 0.75, 1.0];
 
   return (
-    <div className="relative rounded-xl border border-slate-800 bg-slate-900/80 p-4 shadow-lg backdrop-blur-md transition-all hover:border-slate-700/80">
+    <div className="relative rounded-2xl border border-slate-800 bg-slate-900/80 p-4 shadow-lg backdrop-blur-md transition-all hover:border-slate-700/80">
       {/* Header */}
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
@@ -91,10 +91,10 @@ export const MetricsChart: React.FC<MetricsChartProps> = ({
         <div className="font-mono text-base font-bold tracking-tight text-white">
           {latestVal !== null ? (
             <span>
-              {unit === "%" ? latestVal.toFixed(1) : latestVal.toFixed(1)} <span className="text-xs font-normal text-slate-400">{unit}</span>
+              {unit === "%" ? latestVal.toFixed(1) : latestVal.toFixed(1)} <span className="text-xs font-normal text-latte-500">{unit}</span>
             </span>
           ) : (
-            <span className="text-xs font-normal text-slate-500">--</span>
+            <span className="text-xs font-normal text-latte-600">--</span>
           )}
         </div>
       </div>
@@ -104,10 +104,10 @@ export const MetricsChart: React.FC<MetricsChartProps> = ({
         {data.length === 0 ? (
           <div
             style={{ height: `${height}px` }}
-            className="flex flex-col items-center justify-center rounded-lg border border-dashed border-slate-800 bg-slate-950/40 text-center"
+            className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-800 bg-slate-950/40 text-center"
           >
             <svg
-              className="mb-2 h-6 w-6 text-slate-600 animate-pulse"
+              className="mb-2 h-6 w-6 text-latte-700 animate-pulse"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -119,8 +119,8 @@ export const MetricsChart: React.FC<MetricsChartProps> = ({
                 d="M13 10V3L4 14h7v7l9-11h-7z"
               />
             </svg>
-            <p className="text-xs font-medium text-slate-400">Waiting for container metrics...</p>
-            <p className="text-[11px] text-slate-600">Docker Engine API stream active</p>
+            <p className="text-xs font-medium text-latte-500">Waiting for container metrics...</p>
+            <p className="text-[11px] text-latte-700">Docker Engine API stream active</p>
           </div>
         ) : (
           <svg
@@ -230,7 +230,7 @@ export const MetricsChart: React.FC<MetricsChartProps> = ({
         {/* Floating Tooltip HTML Overlay */}
         {hoveredIndex !== null && points[hoveredIndex] && (
           <div
-            className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-lg border border-slate-700 bg-slate-950/95 px-2.5 py-1.5 shadow-xl text-xs backdrop-blur-md transition-opacity"
+            className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-full rounded-2xl border border-slate-700 bg-slate-950/95 px-2.5 py-1.5 shadow-xl text-xs backdrop-blur-md transition-opacity"
             style={{
               left: `${(points[hoveredIndex].x / viewBoxWidth) * 100}%`,
               top: `${(points[hoveredIndex].y / viewBoxHeight) * 100 - 8}%`,
@@ -241,7 +241,7 @@ export const MetricsChart: React.FC<MetricsChartProps> = ({
                 {points[hoveredIndex].value.toFixed(1)} {unit}
               </span>
             </div>
-            <div className="text-[10px] text-slate-500">
+            <div className="text-[10px] text-latte-600">
               {new Date(points[hoveredIndex].timestamp).toLocaleTimeString()}
               {points[hoveredIndex].label && ` • ${points[hoveredIndex].label}`}
             </div>

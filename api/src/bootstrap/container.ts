@@ -4,6 +4,7 @@ import type {
   IStorageAdapter,
   ILogStorageAdapter,
   IArtifactStorageAdapter,
+  ICacheStorageAdapter,
   ISecretsAdapter,
 } from "../domain/index.js";
 import {
@@ -13,6 +14,7 @@ import {
   LocalStorageAdapter,
   LocalLogStorageAdapter,
   LocalArtifactStorageAdapter,
+  LocalCacheStorageAdapter,
   S3LogStorageAdapter,
   S3ArtifactStorageAdapter,
   MemorySecretsAdapter,
@@ -24,6 +26,7 @@ export interface IApplicationContainer {
   readonly storage: IStorageAdapter;
   readonly logStorage: ILogStorageAdapter;
   readonly artifactStorage: IArtifactStorageAdapter;
+  readonly cacheStorage: ICacheStorageAdapter;
   readonly secrets: ISecretsAdapter;
 }
 
@@ -33,6 +36,7 @@ class ApplicationContainer implements IApplicationContainer {
   readonly storage: IStorageAdapter;
   readonly logStorage: ILogStorageAdapter;
   readonly artifactStorage: IArtifactStorageAdapter;
+  readonly cacheStorage: ICacheStorageAdapter;
   readonly secrets: ISecretsAdapter;
 
   constructor() {
@@ -44,6 +48,7 @@ class ApplicationContainer implements IApplicationContainer {
       this.persistence = new SqlitePersistenceAdapter(this.config);
     }
     this.storage = new LocalStorageAdapter(this.config.getStorageDirectory());
+    this.cacheStorage = new LocalCacheStorageAdapter(this.config.getStorageDirectory());
 
     const storageType = this.config.getStorageType();
     const s3Config = this.config.getS3Config();

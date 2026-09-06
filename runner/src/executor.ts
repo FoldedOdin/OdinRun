@@ -21,6 +21,7 @@ import {
   fetchPipelineYaml,
   fetchRemediationRules,
   fetchSecrets,
+  fetchPipelineSecrets,
   pingRunnerHeartbeat,
 } from "./api-client.js";
 import { killAllActiveContainers } from "./container-runner.js";
@@ -112,7 +113,9 @@ export async function executeQueuedRun(logger: Logger): Promise<void> {
 
     let pipeline: PipelineDefinition = demoPipeline();
     const rules = pipelineId ? await fetchRemediationRules(pipelineId, runLogger) : [];
-    const secrets = await fetchSecrets(runLogger);
+    const globalSecrets = await fetchSecrets(runLogger);
+    const pipelineSecrets = pipelineId ? await fetchPipelineSecrets(pipelineId, runLogger) : {};
+    const secrets = { ...globalSecrets, ...pipelineSecrets };
 
     if (pipelineId && commitSha) {
       workspacePath = await prepareWorkspace(runId, pipelineId, commitSha, secrets, runLogger);

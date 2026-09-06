@@ -3,8 +3,8 @@ import StatusBadge from "../StatusBadge";
 import { TimelineStage, StageStatus } from "./types";
 
 const nodeStyles: Record<StageStatus, string> = {
-  pending: "border-slate-200 bg-slate-50 text-slate-500",
-  running: "border-storm-300 bg-storm-50 text-storm-700",
+  pending: "border-latte-300 bg-latte-50 text-latte-600",
+  running: "border-latte-300 bg-latte-50 text-latte-800",
   success: "border-emerald-200 bg-emerald-50 text-emerald-700",
   failed: "border-rose-200 bg-rose-50 text-rose-700",
   skipped: "border-amber-200 bg-amber-50 text-amber-700",
@@ -26,7 +26,7 @@ export default function FlowView({ stages }: { stages: TimelineStage[] }): React
       <ol className="flex min-w-max items-stretch gap-3">
         {stages.map((stage, index) => (
           <li key={stage.name} className="flex items-center gap-3">
-            <div className={`w-44 rounded-xl border p-3 shadow-sm ${nodeStyles[stage.status]}`}>
+            <div className={`w-44 rounded-2xl border p-3 shadow-sm ${nodeStyles[stage.status]}`}>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="truncate font-mono text-xs font-semibold">{stage.name}</span>
                 <StatusBadge status={mapStageStatus(stage.status)} />
@@ -34,7 +34,7 @@ export default function FlowView({ stages }: { stages: TimelineStage[] }): React
               <p className="font-mono text-xs font-medium opacity-80">{stage.durationLabel}</p>
             </div>
             {index < stages.length - 1 ? (
-              <div className="h-0.5 w-8 bg-slate-200" aria-hidden="true" />
+              <div className="h-0.5 w-8 bg-latte-200" aria-hidden="true" />
             ) : null}
           </li>
         ))}

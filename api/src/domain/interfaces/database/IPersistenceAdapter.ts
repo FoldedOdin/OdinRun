@@ -9,6 +9,7 @@ import type { IWebhookDeliveryRepository } from "./IWebhookDeliveryRepository.js
 import type { IArtifactRepository } from "./IArtifactRepository.js";
 import type { IRemediationHistoryRepository } from "./IRemediationHistoryRepository.js";
 import type { ISettingsRepository } from "./ISettingsRepository.js";
+import type { IPipelineSecretRepository } from "./IPipelineSecretRepository.js";
 
 export interface PersistenceCapabilities {
   readonly supportsTransactions: boolean;
@@ -40,6 +41,7 @@ export interface IPersistenceAdapter {
   readonly artifactRepository: IArtifactRepository;
   readonly remediationHistoryRepository: IRemediationHistoryRepository;
   readonly settingsRepository: ISettingsRepository;
+  readonly pipelineSecretRepository: IPipelineSecretRepository;
 
   connect(logger?: unknown): Promise<void>;
   disconnect(): Promise<void>;

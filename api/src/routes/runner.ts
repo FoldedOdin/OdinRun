@@ -15,7 +15,7 @@ export const runnerRouter = Router();
 
 runnerRouter.use("/internal", requireInternalApiKey);
 
-runnerRouter.get("/internal/secrets", async (req, res, next) => {
+runnerRouter.get("/internal/secrets", async (_req, res, next) => {
   try {
     const all = await container.secrets.listPublic();
     const result: Record<string, string> = {};
@@ -30,18 +30,29 @@ runnerRouter.get("/internal/secrets", async (req, res, next) => {
       }
     }
 
-    const settingsRaw = await container.persistence.settingsRepository.get();
-    if (settingsRaw) {
-      try {
-        const settings = JSON.parse(settingsRaw) as Record<string, unknown>;
-        if (typeof settings.github_pat === "string") {
-          result.GITHUB_PAT = settings.github_pat;
-        }
-      } catch (e) {
-        req.log.error({ err: e }, "failed to parse settings for GITHUB_PAT");
-      }
+    const settings = await container.persistence.settingsRepository.getAll();
+    if (settings && typeof settings.github_pat === "string") {
+      result.GITHUB_PAT = settings.github_pat;
     }
 
+    res.status(200).json(result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+runnerRouter.get("/internal/pipelines/:pipelineId/secrets", async (req, res, next) => {
+  try {
+    const pipelineId = req.params.pipelineId;
+    const secrets = await container.persistence.pipelineSecretRepository.getSecrets(pipelineId);
+    const result: Record<string, string> = {};
+    for (const s of secrets) {
+      try {
+        result[s.key] = decryptSecret(s.value || "");
+      } catch {
+        // ignore
+      }
+    }
     res.status(200).json(result);
   } catch (err) {
     next(err);
@@ -254,6 +265,9 @@ runnerRouter.post(
         return;
       }
 
+      const sizeBytes = parseInt(req.header("content-length") || "0", 10);
+      const contentType = req.header("content-type") || "application/octet-stream";
+
       await container.artifactStorage.uploadArtifact(
         run.pipelineId,
         req.params.id,
@@ -262,12 +276,39 @@ runnerRouter.post(
         req,
       );
 
+      await container.persistence.artifactRepository.create({
+        runId: req.params.id,
+        stageName: req.params.stageName,
+        name: req.params.fileName,
+        sizeBytes,
+        contentType,
+        storagePath: `${run.pipelineId}/${req.params.id}/${req.params.stageName}/${req.params.fileName}`,
+      });
+
       res.status(204).send();
     } catch (err) {
       next(err);
     }
   },
 );
+
+runnerRouter.post("/internal/cache/:key", async (req, res, next) => {
+  try {
+    await container.cacheStorage.uploadCache(req.params.key, req);
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+});
+
+runnerRouter.get("/internal/cache/:key", async (req, res, next) => {
+  try {
+    const stream = await container.cacheStorage.getCacheStream(req.params.key);
+    stream.pipe(res);
+  } catch (err) {
+    res.status(404).json({ error: "not_found" });
+  }
+});
 
 runnerRouter.post("/internal/runs/:id/stages/:stageName/remediate", async (req, res, next) => {
   try {

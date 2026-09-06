@@ -7,7 +7,7 @@ export const pipelinesRouter = Router();
 
 pipelinesRouter.use(requireAuth);
 
-pipelinesRouter.get("/", async (req, res, next) => {
+pipelinesRouter.get("/", async (_req, res, next) => {
   try {
     const pipelines = await container.persistence.pipelineRepository.findAll();
     res.json(pipelines);
@@ -18,10 +18,26 @@ pipelinesRouter.get("/", async (req, res, next) => {
 
 pipelinesRouter.post("/", async (req, res, next) => {
   try {
-    const { pipelineId, webhookUrl } = req.body as Record<string, unknown>;
+    const body = req.body as Record<string, unknown>;
+    let pipelineId = typeof body.pipelineId === "string" ? body.pipelineId.trim() : "";
+    const webhookUrl = body.webhookUrl;
 
-    if (typeof pipelineId !== "string" || pipelineId === "") {
+    if (!pipelineId) {
       return res.status(400).json({ error: "pipelineId is required (e.g. owner/repo)" });
+    }
+
+    // Sanitize if it's a URL or ends with .git
+    if (pipelineId.startsWith("http")) {
+      try {
+        const url = new URL(pipelineId);
+        let path = url.pathname.replace(/^\/+/, "");
+        if (path.endsWith(".git")) path = path.slice(0, -4);
+        pipelineId = path;
+      } catch (_e) {
+        // ignore
+      }
+    } else if (pipelineId.endsWith(".git")) {
+      pipelineId = pipelineId.slice(0, -4);
     }
     if (typeof webhookUrl !== "string" || webhookUrl === "") {
       return res.status(400).json({ error: "webhookUrl is required" });
@@ -32,7 +48,8 @@ pipelinesRouter.post("/", async (req, res, next) => {
       `# Placeholder for ${pipelineId}\nsteps:\n  - name: Placeholder\n    run: echo "No .pipelineos.yml found"`;
 
     // Try to create webhook
-    await githubService.createWebhook(pipelineId, webhookUrl);
+    const secret = process.env.GITHUB_WEBHOOK_SECRET;
+    await githubService.createWebhook(pipelineId, webhookUrl, secret);
 
     // Upsert into DB
     const pipeline = await container.persistence.pipelineRepository.upsertSummaryStats(pipelineId, "HEAD", rawYaml);
@@ -85,6 +102,48 @@ pipelinesRouter.post("/:id/trigger", async (req, res, next) => {
     });
 
     res.status(201).json(run);
+  } catch (err) {
+    next(err);
+  }
+});
+
+pipelinesRouter.get("/:id/secrets", async (req, res, next) => {
+  try {
+    const pipelineId = decodeURIComponent(req.params.id);
+    const secrets = await container.persistence.pipelineSecretRepository.getSecrets(pipelineId);
+    // Return only keys or redacted values for security
+    const redactedSecrets = secrets.map(s => ({ key: s.key, value: "***", createdAt: s.createdAt }));
+    res.json(redactedSecrets);
+  } catch (err) {
+    next(err);
+  }
+});
+
+pipelinesRouter.put("/:id/secrets", async (req, res, next) => {
+  try {
+    const pipelineId = decodeURIComponent(req.params.id);
+    const body = req.body as Record<string, string>;
+    for (const [key, value] of Object.entries(body)) {
+      if (typeof value === "string") {
+        await container.persistence.pipelineSecretRepository.setSecret(pipelineId, key, value);
+      }
+    }
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+});
+
+pipelinesRouter.delete("/:id/secrets/:key", async (req, res, next) => {
+  try {
+    const pipelineId = decodeURIComponent(req.params.id);
+    const key = req.params.key;
+    const deleted = await container.persistence.pipelineSecretRepository.deleteSecret(pipelineId, key);
+    if (deleted) {
+      res.status(204).send();
+    } else {
+      res.status(404).json({ error: "secret not found" });
+    }
   } catch (err) {
     next(err);
   }

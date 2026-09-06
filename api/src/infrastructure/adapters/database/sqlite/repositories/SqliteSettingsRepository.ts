@@ -1,5 +1,5 @@
 import type { Database } from "better-sqlite3";
-import type { ISettingsRepository } from "../../../../domain/interfaces/database/ISettingsRepository.js";
+import type { ISettingsRepository } from "../../../../../domain/index.js";
 
 export class SqliteSettingsRepository implements ISettingsRepository {
   constructor(private readonly db: Database) {}

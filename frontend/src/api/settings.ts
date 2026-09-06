@@ -6,6 +6,7 @@ export interface SettingsPayload {
   OLLAMA_API_URL?: string;
   OLLAMA_API_MODEL?: string;
   github_pat?: string;
+  pollingInterval?: number;
 }
 
 export async function getSettings(): Promise<SettingsPayload> {

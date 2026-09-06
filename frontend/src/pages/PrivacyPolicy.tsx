@@ -1,12 +1,12 @@
 export default function PrivacyPolicy() {
   return (
     <div className="max-w-3xl mx-auto py-12">
-      <div className="mb-10 border-b border-slate-200 pb-8">
-        <h1 className="text-3xl font-bold text-slate-900 tracking-tight mb-3">Privacy Policy</h1>
-        <p className="text-slate-500">Last updated: August 2026</p>
+      <div className="mb-10 border-b border-latte-300 pb-8">
+        <h1 className="text-3xl font-bold text-latte-950 tracking-tight mb-3">Privacy Policy</h1>
+        <p className="text-latte-600">Last updated: August 2026</p>
       </div>
 
-      <div className="prose prose-slate max-w-none prose-headings:font-bold prose-headings:tracking-tight prose-a:text-storm-600">
+      <div className="prose prose-slate max-w-none prose-headings:font-bold prose-headings:tracking-tight prose-a:text-latte-700">
         <h3>1. Information We Collect</h3>
         <p>
           We collect information you provide directly to us, such as when you create an account, connect your CI/CD pipelines, or communicate with us. This may include your name, email address, and repository metadata.

@@ -89,12 +89,12 @@ export default function RunsList(): ReactElement {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-slate-900">Runs</h2>
-          <p className="text-sm text-slate-500">History of pipeline executions</p>
+          <h2 className="text-xl font-semibold text-latte-950">Runs</h2>
+          <p className="text-sm text-latte-600">History of pipeline executions</p>
         </div>
         <button
           type="button"
-          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400"
+          className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-3 py-1.5 text-sm font-medium text-latte-800 hover:bg-latte-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400"
           onClick={() => {
             refresh();
           }}
@@ -104,11 +104,11 @@ export default function RunsList(): ReactElement {
       </div>
 
       {state.status === "loading" || state.status === "idle" ? (
-        <p className="text-sm text-slate-500">Loading runs…</p>
+        <p className="text-sm text-latte-600">Loading runs…</p>
       ) : null}
 
       {state.status === "error" ? (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <p className="font-medium">Could not load runs</p>
           <p className="text-amber-700">{state.message}</p>
           <p className="mt-2 text-xs text-amber-600">
@@ -119,10 +119,10 @@ export default function RunsList(): ReactElement {
       ) : null}
 
       {state.status === "ready" ? (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="overflow-hidden rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 shadow-sm">
           <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-slate-50">
-              <tr className="text-left text-xs uppercase tracking-wider text-slate-500 font-medium">
+            <thead className="bg-latte-50">
+              <tr className="text-left text-xs uppercase tracking-wider text-latte-600 font-medium">
                 <th className="px-5 py-3">Status</th>
                 <th className="px-5 py-3">Pipeline</th>
                 <th className="px-5 py-3">Branch</th>
@@ -132,16 +132,16 @@ export default function RunsList(): ReactElement {
                 <th className="px-5 py-3">Duration</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
+            <tbody className="divide-y divide-slate-100 bg-white/60 backdrop-blur-md ring-1 ring-white/50">
               {(() => {
                 const parsed = parseRunsList(state.data);
                 if (parsed === null) {
                   return (
                     <tr>
-                      <td className="px-5 py-6 text-slate-600" colSpan={7}>
+                      <td className="px-5 py-6 text-latte-700" colSpan={7}>
                         <div className="flex flex-col gap-2">
                           <p>Unexpected API response shape.</p>
-                          <pre className="max-h-48 overflow-auto rounded-lg bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700">
+                          <pre className="max-h-48 overflow-auto rounded-2xl bg-latte-50 border border-latte-300 p-3 text-xs text-latte-800">
                             {JSON.stringify(state.data, null, 2)}
                           </pre>
                         </div>
@@ -153,10 +153,10 @@ export default function RunsList(): ReactElement {
                 if (parsed.items.length === 0) {
                   return (
                     <tr>
-                      <td className="px-5 py-12 text-center text-slate-500" colSpan={7}>
+                      <td className="px-5 py-12 text-center text-latte-600" colSpan={7}>
                         <div className="flex flex-col items-center gap-3">
-                          <p className="text-lg font-medium text-slate-900">No runs yet</p>
-                          <p className="max-w-md text-slate-500">
+                          <p className="text-lg font-medium text-latte-950">No runs yet</p>
+                          <p className="max-w-md text-latte-600">
                             Add a repository to PipelineOS by configuring a GitHub Webhook in your
                             repository settings, then push a commit to trigger your first run.
                           </p>
@@ -167,24 +167,24 @@ export default function RunsList(): ReactElement {
                 }
 
                 return parsed.items.map((run) => (
-                  <tr key={run.id} className="hover:bg-slate-50/50 transition-colors">
+                  <tr key={run.id} className="hover:bg-latte-50/50 transition-colors">
                     <td className="px-5 py-4">
                       <StatusBadge status={run.status} />
                     </td>
                     <td className="px-5 py-4 font-medium">
-                      <Link className="text-storm-600 hover:text-storm-700 hover:underline transition-colors" to={`/runs/${run.id}`}>
+                      <Link className="text-latte-700 hover:text-latte-800 hover:underline transition-colors" to={`/runs/${run.id}`}>
                         {run.pipelineId}
                       </Link>
                     </td>
-                    <td className="px-5 py-4 font-mono text-xs text-slate-600">{run.branch}</td>
-                    <td className="px-5 py-4 font-mono text-xs text-slate-600">
+                    <td className="px-5 py-4 font-mono text-xs text-latte-700">{run.branch}</td>
+                    <td className="px-5 py-4 font-mono text-xs text-latte-700">
                       {run.commitSha.slice(0, 7)}
                     </td>
-                    <td className="px-5 py-4 text-slate-600">{run.triggeredBy}</td>
-                    <td className="px-5 py-4 text-slate-500 text-sm">
+                    <td className="px-5 py-4 text-latte-700">{run.triggeredBy}</td>
+                    <td className="px-5 py-4 text-latte-600 text-sm">
                       {run.startedAt ? new Date(run.startedAt).toLocaleString() : "—"}
                     </td>
-                    <td className="px-5 py-4 text-slate-500 text-sm">
+                    <td className="px-5 py-4 text-latte-600 text-sm">
                       {formatDurationMs(run.startedAt, run.finishedAt)}
                     </td>
                   </tr>
@@ -195,10 +195,10 @@ export default function RunsList(): ReactElement {
         </div>
       ) : null}
 
-      <div className="flex items-center justify-between text-sm text-slate-500">
+      <div className="flex items-center justify-between text-sm text-latte-600">
         <button
           type="button"
-          className="rounded-lg border border-slate-200 bg-white px-4 py-2 hover:bg-slate-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 font-medium"
+          className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-4 py-2 hover:bg-latte-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400 font-medium"
           disabled={page <= 1}
           onClick={() => {
             setPage((p) => Math.max(1, p - 1));
@@ -206,10 +206,10 @@ export default function RunsList(): ReactElement {
         >
           Previous
         </button>
-        <span className="font-medium text-slate-700">Page {page}</span>
+        <span className="font-medium text-latte-800">Page {page}</span>
         <button
           type="button"
-          className="rounded-lg border border-slate-200 bg-white px-4 py-2 hover:bg-slate-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-storm-400 font-medium"
+          className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-4 py-2 hover:bg-latte-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400 font-medium"
           onClick={() => {
             setPage((p) => p + 1);
           }}
