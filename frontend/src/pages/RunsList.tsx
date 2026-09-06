@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useRuns } from "../hooks/useRuns";
 import StatusBadge from "../components/StatusBadge";
@@ -75,6 +75,41 @@ function parseRunsList(payload: unknown): { items: RunRow[]; total: number } | n
 export default function RunsList(): ReactElement {
   const [page, setPage] = useState(1);
   const { state, refresh } = useRuns(page);
+  const [isTriggerModalOpen, setIsTriggerModalOpen] = useState(false);
+  const [triggerPipelineId, setTriggerPipelineId] = useState("");
+  const [triggerBranch, setTriggerBranch] = useState("");
+  const [isTriggering, setIsTriggering] = useState(false);
+  const [triggerError, setTriggerError] = useState<string | null>(null);
+
+  const handleTriggerSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!triggerPipelineId || !triggerBranch) return;
+    setIsTriggering(true);
+    setTriggerError(null);
+    try {
+      const res = await fetch(`/api/webhooks/enqueue`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pipelineId: triggerPipelineId,
+          branch: triggerBranch,
+          commitSha: "manual-" + Math.random().toString(36).substring(2, 8),
+          triggeredBy: "manual"
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`Failed to trigger: ${res.statusText}`);
+      }
+      setIsTriggerModalOpen(false);
+      setTriggerPipelineId("");
+      setTriggerBranch("");
+      refresh();
+    } catch (err: any) {
+      setTriggerError(err.message);
+    } finally {
+      setIsTriggering(false);
+    }
+  };
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -89,22 +124,86 @@ export default function RunsList(): ReactElement {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-latte-950">Runs</h2>
-          <p className="text-sm text-latte-600">History of pipeline executions</p>
+          <h2 className="text-xl font-semibold text-pos-blue-950">Runs</h2>
+          <p className="text-sm text-pos-blue-600">History of pipeline executions</p>
         </div>
-        <button
-          type="button"
-          className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-3 py-1.5 text-sm font-medium text-latte-800 hover:bg-latte-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400"
-          onClick={() => {
-            refresh();
-          }}
-        >
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="rounded-2xl border border-pos-blue-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-3 py-1.5 text-sm font-medium text-pos-blue-800 hover:bg-pos-blue-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pos-blue-400"
+            onClick={() => {
+              setIsTriggerModalOpen(true);
+            }}
+          >
+            Trigger Run
+          </button>
+          <button
+            type="button"
+            className="rounded-2xl border border-pos-blue-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-3 py-1.5 text-sm font-medium text-pos-blue-800 hover:bg-pos-blue-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pos-blue-400"
+            onClick={() => {
+              refresh();
+            }}
+          >
+            Refresh
+          </button>
+        </div>
       </div>
 
+      {isTriggerModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-pos-blue-950/20 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl shadow-xl w-full max-w-md p-6 border border-pos-blue-200">
+            <h3 className="text-lg font-semibold text-pos-blue-950 mb-4">Trigger Manual Run</h3>
+            {triggerError && (
+              <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">
+                {triggerError}
+              </div>
+            )}
+            <form onSubmit={handleTriggerSubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-pos-blue-800 mb-1">Pipeline ID</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Pipeline ID"
+                  value={triggerPipelineId}
+                  onChange={(e) => setTriggerPipelineId(e.target.value)}
+                  className="w-full rounded-2xl border border-pos-blue-300 bg-pos-blue-50 px-4 py-2 text-pos-blue-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pos-blue-400"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-pos-blue-800 mb-1">Branch/Ref</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Branch/Ref"
+                  value={triggerBranch}
+                  onChange={(e) => setTriggerBranch(e.target.value)}
+                  className="w-full rounded-2xl border border-pos-blue-300 bg-pos-blue-50 px-4 py-2 text-pos-blue-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pos-blue-400"
+                />
+              </div>
+              <div className="flex justify-end gap-3 mt-6">
+                <button
+                  type="button"
+                  onClick={() => setIsTriggerModalOpen(false)}
+                  className="px-4 py-2 rounded-2xl text-sm font-medium text-pos-blue-700 hover:bg-pos-blue-50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isTriggering}
+                  className="px-4 py-2 rounded-2xl text-sm font-medium bg-pos-blue-600 text-white hover:bg-pos-blue-700 transition-colors disabled:opacity-50"
+                >
+                  {isTriggering ? "Starting..." : "Start Run"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {state.status === "loading" || state.status === "idle" ? (
-        <p className="text-sm text-latte-600">Loading runs…</p>
+        <p className="text-sm text-pos-blue-600">Loading runs…</p>
       ) : null}
 
       {state.status === "error" ? (
@@ -119,10 +218,10 @@ export default function RunsList(): ReactElement {
       ) : null}
 
       {state.status === "ready" ? (
-        <div className="overflow-hidden rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 shadow-sm">
+        <div className="overflow-hidden rounded-2xl border border-pos-blue-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 shadow-sm">
           <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-latte-50">
-              <tr className="text-left text-xs uppercase tracking-wider text-latte-600 font-medium">
+            <thead className="bg-pos-blue-50">
+              <tr className="text-left text-xs uppercase tracking-wider text-pos-blue-600 font-medium">
                 <th className="px-5 py-3">Status</th>
                 <th className="px-5 py-3">Pipeline</th>
                 <th className="px-5 py-3">Branch</th>
@@ -138,10 +237,10 @@ export default function RunsList(): ReactElement {
                 if (parsed === null) {
                   return (
                     <tr>
-                      <td className="px-5 py-6 text-latte-700" colSpan={7}>
+                      <td className="px-5 py-6 text-pos-blue-700" colSpan={7}>
                         <div className="flex flex-col gap-2">
                           <p>Unexpected API response shape.</p>
-                          <pre className="max-h-48 overflow-auto rounded-2xl bg-latte-50 border border-latte-300 p-3 text-xs text-latte-800">
+                          <pre className="max-h-48 overflow-auto rounded-2xl bg-pos-blue-50 border border-pos-blue-300 p-3 text-xs text-pos-blue-800">
                             {JSON.stringify(state.data, null, 2)}
                           </pre>
                         </div>
@@ -153,10 +252,10 @@ export default function RunsList(): ReactElement {
                 if (parsed.items.length === 0) {
                   return (
                     <tr>
-                      <td className="px-5 py-12 text-center text-latte-600" colSpan={7}>
+                      <td className="px-5 py-12 text-center text-pos-blue-600" colSpan={7}>
                         <div className="flex flex-col items-center gap-3">
-                          <p className="text-lg font-medium text-latte-950">No runs yet</p>
-                          <p className="max-w-md text-latte-600">
+                          <p className="text-lg font-medium text-pos-blue-950">No runs yet</p>
+                          <p className="max-w-md text-pos-blue-600">
                             Add a repository to PipelineOS by configuring a GitHub Webhook in your
                             repository settings, then push a commit to trigger your first run.
                           </p>
@@ -167,24 +266,24 @@ export default function RunsList(): ReactElement {
                 }
 
                 return parsed.items.map((run) => (
-                  <tr key={run.id} className="hover:bg-latte-50/50 transition-colors">
+                  <tr key={run.id} className="hover:bg-pos-blue-50/50 transition-colors">
                     <td className="px-5 py-4">
                       <StatusBadge status={run.status} />
                     </td>
                     <td className="px-5 py-4 font-medium">
-                      <Link className="text-latte-700 hover:text-latte-800 hover:underline transition-colors" to={`/runs/${run.id}`}>
+                      <Link className="text-pos-blue-700 hover:text-pos-blue-800 hover:underline transition-colors" to={`/runs/${run.id}`}>
                         {run.pipelineId}
                       </Link>
                     </td>
-                    <td className="px-5 py-4 font-mono text-xs text-latte-700">{run.branch}</td>
-                    <td className="px-5 py-4 font-mono text-xs text-latte-700">
+                    <td className="px-5 py-4 font-mono text-xs text-pos-blue-700">{run.branch}</td>
+                    <td className="px-5 py-4 font-mono text-xs text-pos-blue-700">
                       {run.commitSha.slice(0, 7)}
                     </td>
-                    <td className="px-5 py-4 text-latte-700">{run.triggeredBy}</td>
-                    <td className="px-5 py-4 text-latte-600 text-sm">
+                    <td className="px-5 py-4 text-pos-blue-700">{run.triggeredBy}</td>
+                    <td className="px-5 py-4 text-pos-blue-600 text-sm">
                       {run.startedAt ? new Date(run.startedAt).toLocaleString() : "—"}
                     </td>
-                    <td className="px-5 py-4 text-latte-600 text-sm">
+                    <td className="px-5 py-4 text-pos-blue-600 text-sm">
                       {formatDurationMs(run.startedAt, run.finishedAt)}
                     </td>
                   </tr>
@@ -195,10 +294,10 @@ export default function RunsList(): ReactElement {
         </div>
       ) : null}
 
-      <div className="flex items-center justify-between text-sm text-latte-600">
+      <div className="flex items-center justify-between text-sm text-pos-blue-600">
         <button
           type="button"
-          className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-4 py-2 hover:bg-latte-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400 font-medium"
+          className="rounded-2xl border border-pos-blue-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-4 py-2 hover:bg-pos-blue-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pos-blue-400 font-medium"
           disabled={page <= 1}
           onClick={() => {
             setPage((p) => Math.max(1, p - 1));
@@ -206,10 +305,10 @@ export default function RunsList(): ReactElement {
         >
           Previous
         </button>
-        <span className="font-medium text-latte-800">Page {page}</span>
+        <span className="font-medium text-pos-blue-800">Page {page}</span>
         <button
           type="button"
-          className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-4 py-2 hover:bg-latte-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400 font-medium"
+          className="rounded-2xl border border-pos-blue-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-4 py-2 hover:bg-pos-blue-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pos-blue-400 font-medium"
           onClick={() => {
             setPage((p) => p + 1);
           }}

@@ -60,6 +60,7 @@ function parseRun(payload: unknown): RunView | null {
   const commitSha = asString(obj.commitSha);
   const triggeredBy = asString(obj.triggeredBy);
   const status = asRunStatus(obj.status);
+  const claimedBy = asString(obj.claimedBy);
   const stagesRaw = obj.stages;
   if (!id || !pipelineId || !branch || !commitSha || !triggeredBy || !status) return null;
 
@@ -111,7 +112,7 @@ function parseRun(payload: unknown): RunView | null {
     }
   }
 
-  return { id, pipelineId, branch, commitSha, triggeredBy, status, stages };
+  return { id, pipelineId, branch, commitSha, triggeredBy, status, claimedBy, stages };
 }
 
 /**
@@ -158,8 +159,8 @@ export default function RunDetail(): ReactElement {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-latte-950">Run detail</h2>
-          <p className="text-sm text-latte-600">Run id: {id ?? "unknown"}</p>
+          <h2 className="text-xl font-semibold text-pos-blue-950">Run detail</h2>
+          <p className="text-sm text-pos-blue-600">Run id: {id ?? "unknown"}</p>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -192,13 +193,13 @@ export default function RunDetail(): ReactElement {
             Replay
           </button>
           <Link
-            className="rounded-2xl bg-latte-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-latte-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400"
+            className="rounded-2xl bg-pos-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-pos-blue-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pos-blue-400"
             to={`/runs/${id ?? ""}/logs`}
           >
             View live logs
           </Link>
           <Link
-            className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-3 py-1.5 text-sm font-medium text-latte-800 hover:bg-latte-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400"
+            className="rounded-2xl border border-pos-blue-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-3 py-1.5 text-sm font-medium text-pos-blue-800 hover:bg-pos-blue-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pos-blue-400"
             to="/runs"
           >
             Back
@@ -214,7 +215,7 @@ export default function RunDetail(): ReactElement {
       ) : null}
 
       {replayStatus !== undefined ? (
-        <div className="rounded-2xl border border-latte-300 bg-latte-50 p-3 text-sm text-latte-800">
+        <div className="rounded-2xl border border-pos-blue-300 bg-pos-blue-50 p-3 text-sm text-pos-blue-800">
           {replayStatus}
         </div>
       ) : null}
@@ -224,7 +225,7 @@ export default function RunDetail(): ReactElement {
             const run = parseRun(payload);
             if (run === null) {
               return (
-                <pre className="max-h-64 overflow-auto rounded-2xl border border-latte-300 bg-latte-50 p-4 text-xs text-latte-800">
+                <pre className="max-h-64 overflow-auto rounded-2xl border border-pos-blue-300 bg-pos-blue-50 p-4 text-xs text-pos-blue-800">
                   {JSON.stringify(payload, null, 2)}
                 </pre>
               );
@@ -232,22 +233,22 @@ export default function RunDetail(): ReactElement {
 
             return (
               <div className="space-y-6">
-                <div className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 shadow-sm p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-latte-200 pb-5 mb-5">
+                <div className="rounded-2xl border border-pos-blue-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 shadow-sm p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-pos-blue-200 pb-5 mb-5">
                     <div className="space-y-1.5">
-                      <p className="text-sm text-latte-700">
-                        <span className="text-latte-600 font-medium">Pipeline:</span>{" "}
-                        <span className="font-semibold text-latte-950">{run.pipelineId}</span>
+                      <p className="text-sm text-pos-blue-700">
+                        <span className="text-pos-blue-600 font-medium">Pipeline:</span>{" "}
+                        <span className="font-semibold text-pos-blue-950">{run.pipelineId}</span>
                       </p>
-                      <p className="text-sm text-latte-700">
-                        <span className="text-latte-600 font-medium">Branch:</span>{" "}
-                        <span className="font-mono text-latte-950">{run.branch}</span>
+                      <p className="text-sm text-pos-blue-700">
+                        <span className="text-pos-blue-600 font-medium">Branch:</span>{" "}
+                        <span className="font-mono text-pos-blue-950">{run.branch}</span>
                         <span className="mx-2 text-slate-300">·</span>
-                        <span className="text-latte-600 font-medium">Commit:</span>{" "}
-                        <span className="font-mono text-latte-950">{run.commitSha.slice(0, 12)}</span>
+                        <span className="text-pos-blue-600 font-medium">Commit:</span>{" "}
+                        <span className="font-mono text-pos-blue-950">{run.commitSha.slice(0, 12)}</span>
                       </p>
-                      <p className="text-sm text-latte-700">
-                        <span className="text-latte-600 font-medium">Triggered by:</span> {run.triggeredBy}
+                      <p className="text-sm text-pos-blue-700">
+                        <span className="text-pos-blue-600 font-medium">Triggered by:</span> {run.triggeredBy}
                       </p>
                     </div>
                     <StatusBadge status={run.status} />
@@ -256,8 +257,8 @@ export default function RunDetail(): ReactElement {
                   {/* Run Overview Summary */}
                   <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6 text-sm">
                     <div>
-                      <p className="text-latte-600 font-medium mb-1">Duration</p>
-                      <p className="font-mono text-latte-950 font-medium">
+                      <p className="text-pos-blue-600 font-medium mb-1">Duration</p>
+                      <p className="font-mono text-pos-blue-950 font-medium">
                         {(() => {
                           let totalMs = 0;
                           run.stages.forEach(s => totalMs += s.durationMs ?? 0);
@@ -266,26 +267,26 @@ export default function RunDetail(): ReactElement {
                       </p>
                     </div>
                     <div>
-                      <p className="text-latte-600 font-medium mb-1">Stages</p>
-                      <p className="font-mono text-latte-950 font-medium">{run.stages.length}</p>
+                      <p className="text-pos-blue-600 font-medium mb-1">Stages</p>
+                      <p className="font-mono text-pos-blue-950 font-medium">{run.stages.length}</p>
                     </div>
                     <div>
-                      <p className="text-latte-600 font-medium mb-1">Retries</p>
-                      <p className="font-mono text-latte-950 font-medium">0</p>
+                      <p className="text-pos-blue-600 font-medium mb-1">Retries</p>
+                      <p className="font-mono text-pos-blue-950 font-medium">0</p>
                     </div>
                     <div>
-                      <p className="text-latte-600 font-medium mb-1">Remediations</p>
-                      <p className="font-mono text-latte-950 font-medium">0</p>
+                      <p className="text-pos-blue-600 font-medium mb-1">Remediations</p>
+                      <p className="font-mono text-pos-blue-950 font-medium">0</p>
                     </div>
                     <div>
-                      <p className="text-latte-600 font-medium mb-1">AI Diagnoses</p>
-                      <p className="font-mono text-latte-950 font-medium">
+                      <p className="text-pos-blue-600 font-medium mb-1">AI Diagnoses</p>
+                      <p className="font-mono text-pos-blue-950 font-medium">
                         {run.stages.filter(s => s.status === "failed").length}
                       </p>
                     </div>
                     <div>
-                      <p className="text-latte-600 font-medium mb-1">Runner</p>
-                      <p className="font-mono text-latte-950 font-medium">runner-01</p>
+                      <p className="text-pos-blue-600 font-medium mb-1">Runner</p>
+                      <p className="font-mono text-pos-blue-950 font-medium">{run.claimedBy || "—"}</p>
                     </div>
                   </div>
                 </div>
