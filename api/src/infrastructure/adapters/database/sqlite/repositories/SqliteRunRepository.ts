@@ -58,14 +58,24 @@ export class SqliteRunRepository implements IRunRepository {
     return rows.map((r) => this.rowToDTO(r));
   }
 
-  async countAll(): Promise<number> {
+  async countAll(pipelineId?: string): Promise<number> {
+    if (pipelineId) {
+      const res = this.db.prepare("SELECT COUNT(*) as count FROM runs WHERE pipeline_id = ?").get(pipelineId) as { count: number };
+      return res.count;
+    }
     const res = this.db.prepare("SELECT COUNT(*) as count FROM runs").get() as { count: number };
     return res.count;
   }
 
-  async findPaginated(options: { skip?: number; limit?: number }): Promise<RunDTO[]> {
+  async findPaginated(options: { skip?: number; limit?: number; pipelineId?: string }): Promise<RunDTO[]> {
     const skip = options.skip ?? 0;
     const limit = options.limit ?? 20;
+    if (options.pipelineId) {
+      const rows = this.db
+        .prepare("SELECT * FROM runs WHERE pipeline_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?")
+        .all(options.pipelineId, limit, skip) as SqliteRunRow[];
+      return rows.map((r) => this.rowToDTO(r));
+    }
     const rows = this.db
       .prepare("SELECT * FROM runs ORDER BY created_at DESC LIMIT ? OFFSET ?")
       .all(limit, skip) as SqliteRunRow[];
@@ -160,8 +170,8 @@ export class SqliteRunRepository implements IRunRepository {
           INSERT INTO runs (
             id, pipeline_id, commit_sha, branch, triggered_by, event, status,
             started_at, finished_at, duration_ms, last_heartbeat_at,
-            claimed_by, claim_expires_at, remediation_history_json, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, null, null, null, null, null, null, '[]', ?)
+            claimed_by, claim_expires_at, assigned_at, claim_token, remediation_history_json, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, null, null, null, null, null, null, null, null, '[]', ?)
         `,
         )
         .run(
@@ -245,7 +255,7 @@ export class SqliteRunRepository implements IRunRepository {
           `
           UPDATE runs
           SET status = ?, started_at = ?, finished_at = ?, duration_ms = ?,
-              last_heartbeat_at = ?, claimed_by = ?, claim_expires_at = ?,
+              last_heartbeat_at = ?, claimed_by = ?, claim_expires_at = ?, assigned_at = ?, claim_token = ?,
               remediation_history_json = ?
           WHERE id = ?
         `,
@@ -258,6 +268,8 @@ export class SqliteRunRepository implements IRunRepository {
           row.last_heartbeat_at,
           row.claimed_by,
           row.claim_expires_at,
+          row.assigned_at,
+          row.claim_token,
           row.remediation_history_json,
           runId,
         );
@@ -334,6 +346,69 @@ export class SqliteRunRepository implements IRunRepository {
       const updatedRow = this.db
         .prepare("SELECT * FROM runs WHERE id = ?")
         .get(candidate.id) as SqliteRunRow;
+      return this.rowToDTO(updatedRow);
+    });
+
+    return tx();
+  }
+
+  async findQueuedRuns(limit = 50): Promise<RunDTO[]> {
+    const nowStr = new Date().toISOString();
+    const rows = this.db
+      .prepare(
+        `
+        SELECT * FROM runs
+        WHERE status = 'queued'
+           OR (claim_expires_at IS NOT NULL AND claim_expires_at <= ?)
+        ORDER BY created_at ASC
+        LIMIT ?
+      `,
+      )
+      .all(nowStr, limit) as SqliteRunRow[];
+    return rows.map((r) => this.rowToDTO(r));
+  }
+
+  async claimRun(
+    runId: string,
+    runnerId: string,
+    assignedAt: string,
+    claimToken: string,
+  ): Promise<RunDTO | null> {
+    const now = new Date(assignedAt);
+    const nowStr = now.toISOString();
+    const leaseUntil = new Date(now.getTime() + 60 * 1000).toISOString();
+
+    const tx = this.db.transaction(() => {
+      const candidate = this.db
+        .prepare(
+          `
+          SELECT * FROM runs
+          WHERE id = ? AND (status = 'queued' OR (claim_expires_at IS NOT NULL AND claim_expires_at <= ?))
+        `,
+        )
+        .get(runId, nowStr) as SqliteRunRow | undefined;
+
+      if (!candidate) return null;
+
+      this.db
+        .prepare(
+          `
+          UPDATE runs
+          SET status = 'running',
+              started_at = COALESCE(started_at, ?),
+              last_heartbeat_at = ?,
+              claimed_by = ?,
+              claim_expires_at = ?,
+              assigned_at = ?,
+              claim_token = ?
+          WHERE id = ?
+        `,
+        )
+        .run(nowStr, nowStr, runnerId, leaseUntil, nowStr, claimToken, runId);
+
+      const updatedRow = this.db
+        .prepare("SELECT * FROM runs WHERE id = ?")
+        .get(runId) as SqliteRunRow;
       return this.rowToDTO(updatedRow);
     });
 

@@ -26,6 +26,8 @@ export interface RunDTO {
   lastHeartbeatAt: Date | null;
   claimedBy: string | null;
   claimExpiresAt: Date | null;
+  assignedAt: Date | null;
+  claimToken: string | null;
   remediationHistory?: RemediationAttemptDTO[];
   createdAt: Date;
 }
@@ -49,6 +51,8 @@ export interface UpdateRunInput {
   lastHeartbeatAt?: Date | null;
   claimedBy?: string | null;
   claimExpiresAt?: Date | null;
+  assignedAt?: Date | null;
+  claimToken?: string | null;
   stages?: StageDTO[];
   remediationHistory?: RemediationAttemptDTO[];
 }

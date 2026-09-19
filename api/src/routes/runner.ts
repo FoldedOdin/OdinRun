@@ -301,7 +301,7 @@ runnerRouter.post("/internal/cache/:key", async (req, res, next) => {
   }
 });
 
-runnerRouter.get("/internal/cache/:key", async (req, res, next) => {
+runnerRouter.get("/internal/cache/:key", async (req, res) => {
   try {
     const stream = await container.cacheStorage.getCacheStream(req.params.key);
     stream.pipe(res);

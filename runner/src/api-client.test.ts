@@ -150,13 +150,13 @@ describe("fetchSecrets", () => {
 });
 
 describe("pingRunnerHeartbeat", () => {
-  it("posts to /internal/runners/heartbeat", async () => {
+  it("posts to /internal/runners/register", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(makeOkResponse());
     const { pingRunnerHeartbeat } = await import("./api-client.js");
     await pingRunnerHeartbeat({ debug: vi.fn() } as never, 2, 4);
 
     const [url] = fetchSpy.mock.calls[0] as [string, RequestInit];
-    expect(url).toContain("/internal/runners/heartbeat");
+    expect(url).toContain("/internal/runners/register");
   });
 
   it("does not throw on fetch error", async () => {

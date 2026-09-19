@@ -21,6 +21,8 @@ export class RunMapper {
       lastHeartbeatAt: doc.lastHeartbeatAt ? new Date(doc.lastHeartbeatAt) : null,
       claimedBy: doc.claimedBy ?? null,
       claimExpiresAt: doc.claimExpiresAt ? new Date(doc.claimExpiresAt) : null,
+      assignedAt: doc.assignedAt ? new Date(doc.assignedAt) : null,
+      claimToken: doc.claimToken ?? null,
       remediationHistory: rawHistory
         ? rawHistory.map((h) => ({ ...h, attemptedAt: new Date(h.attemptedAt) }))
         : undefined,

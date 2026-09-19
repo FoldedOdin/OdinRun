@@ -17,4 +17,7 @@ docs/product-hardening-roadmap.md
 skills-lock.json
 *.pid
 data/
+*.db
+*.db-journal
+scratch/
 EXPLANATION.md

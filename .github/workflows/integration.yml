@@ -23,7 +23,7 @@ jobs:
       - name: Start Architecture (Docker Compose)
         run: |
           # Start the full stack
-          docker compose -f deploy/docker-compose.yml --project-directory . up -d --build
+          docker compose up -d --build
           
           # Wait for services to be healthy
           echo "Waiting for services to become healthy..."
@@ -46,4 +46,4 @@ jobs:
 
       - name: Stop Architecture
         if: always()
-        run: docker compose -f deploy/docker-compose.yml --project-directory . down -v
+        run: docker compose down -v

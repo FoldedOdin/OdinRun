@@ -163,6 +163,55 @@ runs
     }
   });
 
+// --- Runners Commands ---
+
+const runners = program.command("runners").description("Manage execution runners");
+
+runners
+  .command("list")
+  .alias("ls")
+  .description("List all registered runners")
+  .action(async () => {
+    try {
+      const res = await client.listRunners();
+      const runnerList = res.runners || [];
+      if (runnerList.length === 0) {
+        console.log(chalk.yellow("No runners found."));
+        return;
+      }
+
+      console.log(chalk.bold("PipelineOS Runners:\n"));
+      runnerList.forEach((runner: any) => {
+        const isOnline = runner.status === "online" && !runner.isStale;
+        const color = isOnline ? chalk.green : runner.status === "draining" ? chalk.yellow : chalk.gray;
+        const statusText = runner.isStale ? "offline (stale)" : runner.status;
+        
+        console.log(chalk.cyan(`ID: ${runner.runnerId}`) + ` - ${runner.hostname || "unknown"}`);
+        console.log(`  Status: ${color(statusText.toUpperCase())}`);
+        console.log(`  Platform: ${runner.platform} ${runner.architecture}`);
+        console.log(`  Load: ${runner.activeRuns || 0} / ${runner.maxConcurrentRuns || 1}`);
+        console.log(`  Last Heartbeat: ${new Date(runner.lastHeartbeatAt).toLocaleString()}`);
+        console.log("");
+      });
+    } catch (err: any) {
+      console.error(chalk.red(`Failed to list runners: ${err.message}`));
+      process.exit(1);
+    }
+  });
+
+runners
+  .command("drain <id>")
+  .description("Drain a runner to prevent new jobs from being scheduled")
+  .action(async (id) => {
+    try {
+      await client.drainRunner(id);
+      console.log(chalk.green(`Successfully initiated drain for runner: ${id}`));
+    } catch (err: any) {
+      console.error(chalk.red(`Failed to drain runner: ${err.message}`));
+      process.exit(1);
+    }
+  });
+
 program
   .command("diagnose <runId> <stageName>")
   .description("Fetch an AI diagnosis and suggested recovery for a failed stage")
@@ -229,6 +278,77 @@ program
       });
     } catch (err: any) {
       console.error(chalk.red(`Failed to fetch history: ${err.message}`));
+      process.exit(1);
+    }
+  });
+
+// --- DX Commands (PIP-40) ---
+
+program
+  .command("init")
+  .description("Initialize PipelineOS CLI configuration")
+  .action(async () => {
+    const rl = (await import("readline")).createInterface({
+      input: process.stdin,
+      output: process.stdout,
+    });
+
+    const question = (query: string): Promise<string> => 
+      new Promise(resolve => rl.question(query, resolve));
+
+    console.log(chalk.bold.cyan("Welcome to PipelineOS CLI Initialization\n"));
+
+    const defaultUrl = "http://localhost:3001";
+    const answerUrl = await question(`PipelineOS API URL [${defaultUrl}]: `);
+    const apiUrl = answerUrl.trim() || defaultUrl;
+
+    const answerKey = await question(`PipelineOS API Key (optional): `);
+    const apiKey = answerKey.trim();
+
+    rl.close();
+
+    const __dirname = dirname(fileURLToPath(import.meta.url));
+    const cliEnvPath = join(__dirname, "../.env");
+    
+    const envContent = `PIPELINEOS_URL=${apiUrl}\n${apiKey ? `PIPELINEOS_API_KEY=${apiKey}\n` : ''}`;
+    fs.writeFileSync(cliEnvPath, envContent);
+
+    console.log(chalk.green(`\n✓ Configuration saved to ${cliEnvPath}`));
+    console.log(`Try running ${chalk.yellow("pos doctor")} to verify your connection.`);
+  });
+
+program
+  .command("doctor")
+  .description("Check system health and diagnostics")
+  .action(async () => {
+    try {
+      console.log(chalk.cyan("Running diagnostics..."));
+      const health = await client.getHealth();
+      
+      console.log(chalk.bold("\n🩺 PipelineOS Health Check\n"));
+      
+      const overall = health.status === "up" ? chalk.green("UP") : health.status === "degraded" ? chalk.yellow("DEGRADED") : chalk.red("DOWN");
+      console.log(`System Status: ${overall}\n`);
+      
+      console.log(chalk.bold("Components:"));
+      
+      const formatStatus = (s: string) => s === "up" || s === "configured" ? chalk.green(s.toUpperCase()) : s === "degraded" ? chalk.yellow(s.toUpperCase()) : chalk.red(s.toUpperCase());
+      
+      console.log(`  API:         ${formatStatus("up")}`);
+      console.log(`  Database:    ${formatStatus(health.components?.database?.status || "down")} (${health.components?.database?.provider || "unknown"})`);
+      console.log(`  Queue:       ${formatStatus(health.components?.queue?.status || "up")} (${health.components?.queue?.provider || "unknown"})`);
+      console.log(`  Runners:     ${formatStatus(health.components?.runners?.status || "down")} (${health.components?.runners?.activeCount || 0} active)`);
+      console.log(`  GitHub App:  ${formatStatus(health.components?.githubApp?.status || "not_configured")}`);
+      
+      if (health.status !== "up") {
+        console.log(chalk.yellow("\n⚠️ System is not fully operational. Check the components marked DOWN or DEGRADED."));
+      } else {
+        console.log(chalk.green("\n✓ All systems operational."));
+      }
+      
+    } catch (err: any) {
+      console.error(chalk.red(`\n❌ Failed to connect to PipelineOS: ${err.message}`));
+      console.log(`Run ${chalk.yellow("pos init")} to configure your API URL.`);
       process.exit(1);
     }
   });

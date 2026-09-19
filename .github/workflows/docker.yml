@@ -45,8 +45,8 @@ jobs:
           cp deploy/.env.example deploy/.env
           echo "ADMIN_PASSWORD=admin" >> deploy/.env
           echo "RUNNER_ID=runner-ci-test" >> deploy/.env
-          docker compose -f deploy/docker-compose.yml --project-directory . up -d
+          docker compose up -d
           sleep 10
-          docker compose -f deploy/docker-compose.yml --project-directory . ps
-          curl -f http://localhost:3001/health || (docker compose -f deploy/docker-compose.yml logs && exit 1)
-          docker compose -f deploy/docker-compose.yml --project-directory . down
+          docker compose ps
+          curl -f http://localhost:3001/health || (docker compose logs && exit 1)
+          docker compose down

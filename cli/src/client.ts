@@ -57,6 +57,16 @@ export class PipelineClient {
     return this.request("GET", `/api/runs?page=${page}&limit=${limit}`);
   }
 
+  // --- Runners ---
+
+  async listRunners() {
+    return this.request("GET", `/api/runners`);
+  }
+
+  async drainRunner(runnerId: string) {
+    return this.request("PUT", `/api/runners/${runnerId}/drain`);
+  }
+
   async inspectRun(id: string) {
     return this.request("GET", `/api/runs/${id}`);
   }
@@ -74,5 +84,11 @@ export class PipelineClient {
       query.set("pipelineId", pipelineId);
     }
     return this.request("GET", `/api/remediation/ai-history?${query.toString()}`);
+  }
+
+  // --- Health ---
+  
+  async getHealth() {
+    return this.request("GET", `/api/health/details`);
   }
 }

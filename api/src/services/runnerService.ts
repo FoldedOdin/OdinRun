@@ -2,6 +2,7 @@ import { container } from "../bootstrap/index.js";
 import type { UpdateRunInput } from "../domain/index.js";
 import { flakinessService } from "../services/flakinessService.js";
 import { observabilityService } from "../services/observabilityService.js";
+import { Scheduler } from "../services/scheduling/Scheduler.js";
 import { pino } from "pino";
 
 const runnerServiceLogger = pino({ name: "runnerService" });
@@ -61,8 +62,19 @@ function isRunStatus(value: unknown): value is RunStatus {
 
 export const runnerService = {
   async claimNextQueuedRun(runnerId: RunnerId): Promise<Record<string, unknown> | null> {
-    const nowStr = new Date().toISOString();
-    const dto = await container.persistence.runRepository.claimNextQueuedRun(runnerId, nowStr);
+    const runner = await container.persistence.runnerRegistrationRepository.findByRunnerId(runnerId);
+    const scheduler = new Scheduler(container.persistence.runRepository);
+    
+    // Fallback to empty runner object if not found (legacy compat)
+    const dto = await scheduler.matchAndClaimNextRun(runner || { 
+      id: runnerId,
+      runnerId, 
+      status: "online", 
+      labels: [],
+      capabilities: [],
+      lastHeartbeatAt: new Date() 
+    });
+    
     if (!dto) return null;
 
     await container.persistence.runnerRegistrationRepository.registerOrHeartbeat({
@@ -106,6 +118,10 @@ export const runnerService = {
       version?: string;
       hostname?: string;
       platform?: string;
+      architecture?: string;
+      labels?: string[];
+      capabilities?: string[];
+      metadata?: Record<string, unknown>;
       activeRuns?: number;
       maxConcurrentRuns?: number;
     },
@@ -142,6 +158,20 @@ export const runnerService = {
     const now = Date.now();
     const hb = runner.lastHeartbeatAt?.getTime() ?? 0;
     return { ...runner, isStale: now - hb > RUNNER_STALE_MS };
+  },
+
+  async drainRunner(runnerId: string): Promise<boolean> {
+    const runners = await container.persistence.runnerRegistrationRepository.findAll();
+    const runner = runners.find((r) => r.runnerId === runnerId);
+    if (!runner) return false;
+
+    // Update status to draining (Scheduler ignores draining runners)
+    await container.persistence.runnerRegistrationRepository.registerOrHeartbeat({
+      runnerId,
+      lastHeartbeatAt: new Date(),
+      status: "draining",
+    });
+    return true;
   },
 
   async updateRunStatus(runId: string, body: unknown): Promise<Record<string, unknown> | null> {

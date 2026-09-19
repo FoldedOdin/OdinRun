@@ -1,4 +1,4 @@
-COMPOSE := docker compose -f deploy/docker-compose.yml --project-directory .
+COMPOSE := docker compose
 
 .PHONY: dev dev-detached down test lint seed build logs clean
 

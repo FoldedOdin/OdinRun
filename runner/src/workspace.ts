@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { rm, mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { existsSync } from "node:fs";
 import type { Logger } from "pino";
 import { getRunnerWorkspaceRoot } from "./config.js";
 
@@ -26,11 +27,11 @@ export async function prepareWorkspace(
   await rm(workspacePath, { recursive: true, force: true });
   await mkdir(workspacePath, { recursive: true });
 
-  let repoUrl = `git@github.com:${repository}.git`;
-  if (repository === "foldedodin/kpm-clinic") {
+  let repoUrl = `https://github.com/${repository}.git`;
+  if (secrets.GITHUB_PAT && secrets.GITHUB_PAT.trim() !== "") {
+    repoUrl = `https://${secrets.GITHUB_PAT.trim()}@github.com/${repository}.git`;
+  } else if (repository.toLowerCase() === "foldedodin/kpm-clinic" && existsSync("/freelance/kpm-clinic/.git")) {
     repoUrl = "file:///freelance/kpm-clinic/.git";
-  } else if (secrets.GITHUB_PAT) {
-    repoUrl = `https://${secrets.GITHUB_PAT}@github.com/${repository}.git`;
   }
 
   try {

@@ -15,7 +15,10 @@ runsRouter.get("/api/runs", async (req, res, next) => {
   try {
     const page = Number(req.query.page ?? "1");
     const limit = Number(req.query.limit ?? "20");
-    const data = await runService.listRuns({ page, limit });
+    const pipelineId = typeof req.query.pipelineId === "string" && req.query.pipelineId.trim() !== "" 
+      ? req.query.pipelineId.trim() 
+      : undefined;
+    const data = await runService.listRuns({ page, limit, pipelineId });
     res.status(200).json(data);
   } catch (err) {
     next(err);

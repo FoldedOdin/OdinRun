@@ -14,6 +14,8 @@ export interface SqliteRunRow {
   last_heartbeat_at: string | null;
   claimed_by: string | null;
   claim_expires_at: string | null;
+  assigned_at: string | null;
+  claim_token: string | null;
   remediation_history_json: string;
   created_at: string;
 }
@@ -56,6 +58,8 @@ export class SqliteRunMapper {
       lastHeartbeatAt: row.last_heartbeat_at ? new Date(row.last_heartbeat_at) : null,
       claimedBy: row.claimed_by ?? null,
       claimExpiresAt: row.claim_expires_at ? new Date(row.claim_expires_at) : null,
+      assignedAt: row.assigned_at ? new Date(row.assigned_at) : null,
+      claimToken: row.claim_token ?? null,
       remediationHistory,
       createdAt: row.created_at ? new Date(row.created_at) : new Date(),
     };
@@ -76,6 +80,8 @@ export class SqliteRunMapper {
       last_heartbeat_at: dto.lastHeartbeatAt ? dto.lastHeartbeatAt.toISOString() : null,
       claimed_by: dto.claimedBy ?? null,
       claim_expires_at: dto.claimExpiresAt ? dto.claimExpiresAt.toISOString() : null,
+      assigned_at: dto.assignedAt ? dto.assignedAt.toISOString() : null,
+      claim_token: dto.claimToken ?? null,
       remediation_history_json: JSON.stringify(dto.remediationHistory ?? []),
       created_at: dto.createdAt ? dto.createdAt.toISOString() : new Date().toISOString(),
     };

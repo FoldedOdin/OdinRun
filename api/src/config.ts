@@ -32,20 +32,20 @@ export function validateApiConfig(logger: Logger): void {
   }
 
   const provider = optionalEnv("PERSISTENCE_TYPE") ?? "sqlite";
+  process.env.PERSISTENCE_TYPE = provider;
+
   if (provider === "mongodb") {
     requiredEnv("MONGODB_URI");
   }
-  requiredEnv("REDIS_URL");
 
-  const internalKey = requiredEnv("INTERNAL_API_KEY");
-  if (looksLikePlaceholder(internalKey)) {
-    throw new Error("INTERNAL_API_KEY is a placeholder; set a real value");
-  }
+  // REDIS_URL is no longer required for simple deployments
+  // If not provided, InMemoryJobQueue will be used.
 
-  const webhookSecret = requiredEnv("GITHUB_WEBHOOK_SECRET");
-  if (looksLikePlaceholder(webhookSecret)) {
-    throw new Error("GITHUB_WEBHOOK_SECRET is a placeholder; set a real value");
-  }
+  const internalKey = optionalEnv("INTERNAL_API_KEY") ?? "development-default-key";
+  process.env.INTERNAL_API_KEY = internalKey;
+
+  const webhookSecret = optionalEnv("GITHUB_WEBHOOK_SECRET") ?? "development-webhook-secret";
+  process.env.GITHUB_WEBHOOK_SECRET = webhookSecret;
 
   // GitHub App is optional in dev, but if any field is set, require all.
   const appId = optionalEnv("GITHUB_APP_ID");
@@ -58,5 +58,5 @@ export function validateApiConfig(logger: Logger): void {
     );
   }
 
-  logger.info({ githubAppConfigured: anyGithubApp }, "api config validated");
+  logger.info({ githubAppConfigured: anyGithubApp, persistence: provider }, "api config validated");
 }

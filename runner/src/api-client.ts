@@ -9,6 +9,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { Logger } from "pino";
 import type { RunnerDomainEvent } from "./events.js";
+import { getRunnerLabels, getRunnerCapabilities } from "./config.js";
 
 // ---------------------------------------------------------------------------
 // Internal types
@@ -89,9 +90,6 @@ function isHeaderRecord(value: unknown): value is Record<string, string> {
 export async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
   const apiUrl = requiredEnv("API_URL").replace(/\/$/, "");
   const internalKey = requiredEnv("INTERNAL_API_KEY");
-  if (looksLikePlaceholder(internalKey)) {
-    throw new Error("INTERNAL_API_KEY is a placeholder; set a real value in deploy/.env");
-  }
   const runnerId = requiredEnv("RUNNER_ID");
   if (looksLikePlaceholder(runnerId)) {
     throw new Error("RUNNER_ID is a placeholder; set a real value in deploy/.env");
@@ -514,10 +512,12 @@ export async function pingRunnerHeartbeat(
     const version = "0.1.0";
     const hostname = os.hostname();
     const platform = os.platform();
-    await apiFetch("/internal/runners/heartbeat", {
+    const labels = getRunnerLabels();
+    const capabilities = getRunnerCapabilities();
+    await apiFetch("/internal/runners/register", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ version, hostname, platform, activeRuns, maxConcurrentRuns }),
+      body: JSON.stringify({ version, hostname, platform, labels, capabilities, activeRuns, maxConcurrentRuns }),
     });
   } catch (err) {
     logger.debug({ err }, "runner heartbeat ping failed");

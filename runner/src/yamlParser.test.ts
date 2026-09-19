@@ -62,4 +62,28 @@ stages:
 `),
     ).toThrow('depends_on missing stage "install"');
   });
+
+  it("parses GitHub Actions workflow format seamlessly", () => {
+    const pipeline = parsePipelineYaml(`
+name: Generic Pipeline
+on:
+  push:
+    branches:
+      - main
+jobs:
+  build:
+    runs-on: self-hosted
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+      - name: Run tests
+        run: echo "Eveythings OK!"
+`);
+
+    expect(pipeline.name).toBe("Generic Pipeline");
+    expect(pipeline.on).toEqual(["push"]);
+    expect(pipeline.stages.length).toBe(1);
+    expect(pipeline.stages[0].name).toBe("build");
+    expect(pipeline.stages[0].run).toContain('echo "Eveythings OK!"');
+  });
 });

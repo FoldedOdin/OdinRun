@@ -167,7 +167,7 @@ describe("runStage — retry until success", () => {
       enabled: true,
       name: "retry",
       match: { pipelineId: null, stageName: null, anyPatterns: [], anyHintSubstrings: [], stderrContains: [], exitCodes: [] },
-      action: { type: "retry" as const, maxAttempts: 3, backoffSeconds: 0 },
+      action: { type: "retry_stage" as const, maxAttempts: 3, backoffSeconds: 0 },
     };
 
     await runStage(noLogger, "run-3", baseStage, [retryRule], "pipe-1", null, {});
@@ -230,7 +230,7 @@ describe("runStage — max retries exceeded", () => {
       enabled: true,
       name: "retry",
       match: { pipelineId: null, stageName: null, anyPatterns: [], anyHintSubstrings: [], stderrContains: [], exitCodes: [] },
-      action: { type: "retry" as const, maxAttempts: 2, backoffSeconds: 0 },
+      action: { type: "retry_stage" as const, maxAttempts: 2, backoffSeconds: 0 },
     };
 
     await expect(

@@ -47,14 +47,21 @@ pipelinesRouter.post("/", async (req, res, next) => {
     const rawYaml = await githubService.fetchFileContent(pipelineId, ".pipelineos.yml", "HEAD") || 
       `# Placeholder for ${pipelineId}\nsteps:\n  - name: Placeholder\n    run: echo "No .pipelineos.yml found"`;
 
-    // Try to create webhook
-    const secret = process.env.GITHUB_WEBHOOK_SECRET;
-    await githubService.createWebhook(pipelineId, webhookUrl, secret);
+    let warning: string | undefined;
+
+    // Only configure webhook if explicitly requested by user
+    if (body.autoConfigureWebhook === true) {
+      const secret = process.env.GITHUB_WEBHOOK_SECRET;
+      const success = await githubService.createWebhook(pipelineId, webhookUrl, secret);
+      if (!success) {
+        warning = "Repository connected, but webhook could not be auto-configured. You may need to add a GitHub Token in Settings or configure the webhook manually.";
+      }
+    }
 
     // Upsert into DB
     const pipeline = await container.persistence.pipelineRepository.upsertSummaryStats(pipelineId, "HEAD", rawYaml);
 
-    res.status(201).json(pipeline);
+    res.status(201).json({ ...pipeline, warning });
   } catch (err) {
     next(err);
   }

@@ -11,6 +11,7 @@ import { settingsRouter } from "./routes/settings.js";
 import { runnerRouter } from "./routes/runner.js";
 import { runsRouter } from "./routes/runs.js";
 import { seedRouter } from "./routes/seed.js";
+import { setupRouter } from "./routes/setup.js";
 import { webhooksRouter } from "./routes/webhooks.js";
 import { pipelinesRouter } from "./routes/pipelines.js";
 import { runnersRouter } from "./routes/runners.js";
@@ -61,6 +62,7 @@ export function createApp(logger: Logger): express.Express {
   app.use(webhooksRouter);
   app.use(runnerRouter); // internal endpoints
   app.use(seedRouter); // seed endpoint
+  app.use("/api/setup", setupRouter);
 
   app.use("/api/auth", authRouter);
 

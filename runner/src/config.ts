@@ -23,15 +23,12 @@ function optionalEnv(name: string): string | null {
 
 export function validateRunnerConfig(logger: Logger): void {
   requiredEnv("API_URL");
-  const internalKey = requiredEnv("INTERNAL_API_KEY");
-  if (looksLikePlaceholder(internalKey)) {
-    throw new Error("INTERNAL_API_KEY is a placeholder; set a real value");
-  }
+  
+  const internalKey = optionalEnv("INTERNAL_API_KEY") ?? "development-default-key";
+  process.env.INTERNAL_API_KEY = internalKey;
 
-  const runnerId = requiredEnv("RUNNER_ID");
-  if (looksLikePlaceholder(runnerId)) {
-    throw new Error("RUNNER_ID is a placeholder; set a real value");
-  }
+  const runnerId = optionalEnv("RUNNER_ID") ?? `runner-${Math.floor(Math.random() * 1000)}`;
+  process.env.RUNNER_ID = runnerId;
 
   const maxConcurrentRaw = optionalEnv("MAX_CONCURRENT_RUNS");
   if (maxConcurrentRaw) {
@@ -44,7 +41,19 @@ export function validateRunnerConfig(logger: Logger): void {
 }
 
 export function getRunnerId(): string {
-  return requiredEnv("RUNNER_ID");
+  return process.env.RUNNER_ID!;
+}
+
+export function getRunnerLabels(): string[] {
+  const raw = optionalEnv("RUNNER_LABELS");
+  if (!raw) return [];
+  return raw.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
+}
+
+export function getRunnerCapabilities(): string[] {
+  const raw = optionalEnv("RUNNER_CAPABILITIES");
+  if (!raw) return [];
+  return raw.split(",").map((s) => s.trim()).filter((s) => s.length > 0);
 }
 
 export function getRunnerWorkspaceRoot(): string {

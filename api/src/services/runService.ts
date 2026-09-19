@@ -22,14 +22,14 @@ function clampPositiveInt(value: number, fallback: number): number {
 }
 
 export const runService = {
-  async listRuns(input: { page: number; limit: number }): Promise<RunsListResult> {
+  async listRuns(input: { page: number; limit: number; pipelineId?: string }): Promise<RunsListResult> {
     const page = clampPositiveInt(input.page, 1);
     const limit = Math.min(100, clampPositiveInt(input.limit, 20));
     const skip = (page - 1) * limit;
 
     const [total, docs] = await Promise.all([
-      container.persistence.runRepository.countAll(),
-      container.persistence.runRepository.findPaginated({ skip, limit }),
+      container.persistence.runRepository.countAll(input.pipelineId),
+      container.persistence.runRepository.findPaginated({ skip, limit, pipelineId: input.pipelineId }),
     ]);
 
     return { page, limit, total, items: docs as unknown as Record<string, unknown>[] };

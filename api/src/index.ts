@@ -8,6 +8,7 @@ import { validateApiConfig } from "./config.js";
 import { connectDb } from "./db.js";
 import { startGithubWebhookWorker } from "./services/jobQueue.js";
 import { startStaleRunRecovery } from "./services/staleRunRecovery.js";
+import { startRunnerFleetMonitor } from "./services/runnerFleetMonitor.js";
 import { attachLogWebSocketServer } from "./ws/logStream.js";
 import { PollingWorker } from "./services/pollingWorker.js";
 
@@ -24,6 +25,7 @@ async function main(): Promise<void> {
   await connectDb(logger);
   const webhookWorker = startGithubWebhookWorker(logger);
   const recovery = startStaleRunRecovery(logger);
+  const fleetMonitor = startRunnerFleetMonitor(logger);
   const pollingWorker = new PollingWorker(logger);
   void pollingWorker.start();
   const app = createApp(logger);
@@ -45,6 +47,7 @@ async function main(): Promise<void> {
     server.close(() => {
       void webhookWorker.stop().catch(() => undefined);
       recovery.stop();
+      fleetMonitor.stop();
       pollingWorker.stop();
       clearTimeout(timeout);
       logger.info("api server closed");

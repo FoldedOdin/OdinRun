@@ -33,14 +33,16 @@ export class MongoRunRepository implements IRunRepository {
     return docs.map((d: unknown) => RunMapper.toDTO(d as RunDocument));
   }
 
-  async countAll(): Promise<number> {
-    return await Run.countDocuments({}).exec();
+  async countAll(pipelineId?: string): Promise<number> {
+    const filter = pipelineId ? { pipelineId } : {};
+    return await Run.countDocuments(filter).exec();
   }
 
-  async findPaginated(options: { skip?: number; limit?: number }): Promise<RunDTO[]> {
+  async findPaginated(options: { skip?: number; limit?: number; pipelineId?: string }): Promise<RunDTO[]> {
     const skip = options.skip ?? 0;
     const limit = options.limit ?? 20;
-    const docs = await Run.find({}).sort({ createdAt: -1 }).skip(skip).limit(limit).exec();
+    const filter = options.pipelineId ? { pipelineId: options.pipelineId } : {};
+    const docs = await Run.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).exec();
     return docs.map((d: unknown) => RunMapper.toDTO(d as RunDocument));
   }
 
@@ -138,6 +140,8 @@ export class MongoRunRepository implements IRunRepository {
     if (updates.remediationHistory !== undefined) {
       setFields.remediationHistory = updates.remediationHistory;
     }
+    if (updates.assignedAt !== undefined) setFields.assignedAt = updates.assignedAt;
+    if (updates.claimToken !== undefined) setFields.claimToken = updates.claimToken;
 
     const doc = await Run.findByIdAndUpdate(runId, { $set: setFields }, { new: true }).exec();
     return doc ? RunMapper.toDTO(doc as unknown as RunDocument) : null;
@@ -161,6 +165,49 @@ export class MongoRunRepository implements IRunRepository {
         },
       },
       { sort: { createdAt: 1 }, new: true },
+    ).exec();
+    return doc ? RunMapper.toDTO(doc as unknown as RunDocument) : null;
+  }
+
+  async findQueuedRuns(limit = 50): Promise<RunDTO[]> {
+    const now = new Date();
+    const docs = await Run.find({
+      status: "queued",
+      $or: [{ claimExpiresAt: null }, { claimExpiresAt: { $lte: now } }],
+    })
+      .sort({ createdAt: 1 })
+      .limit(limit)
+      .exec();
+    return docs.map((d: unknown) => RunMapper.toDTO(d as RunDocument));
+  }
+
+  async claimRun(
+    runId: string,
+    runnerId: string,
+    assignedAt: string,
+    claimToken: string,
+  ): Promise<RunDTO | null> {
+    if (!isValidObjectId(runId)) return null;
+    const now = new Date(assignedAt);
+    const leaseUntil = new Date(now.getTime() + 60 * 1000);
+    const doc = await Run.findOneAndUpdate(
+      {
+        _id: runId,
+        status: "queued",
+        $or: [{ claimExpiresAt: null }, { claimExpiresAt: { $lte: now } }],
+      },
+      {
+        $set: {
+          status: "running",
+          startedAt: now,
+          lastHeartbeatAt: now,
+          claimedBy: runnerId,
+          claimExpiresAt: leaseUntil,
+          assignedAt: now,
+          claimToken: claimToken,
+        },
+      },
+      { new: true },
     ).exec();
     return doc ? RunMapper.toDTO(doc as unknown as RunDocument) : null;
   }

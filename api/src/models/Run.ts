@@ -39,6 +39,8 @@ export interface RunSchemaType {
   lastHeartbeatAt: Date | null;
   claimedBy: string | null;
   claimExpiresAt: Date | null;
+  assignedAt: Date | null;
+  claimToken: string | null;
   createdAt: Date;
 }
 
@@ -87,6 +89,8 @@ const runSchema = new Schema<RunSchemaType>(
     lastHeartbeatAt: { type: Date, default: null },
     claimedBy: { type: String, default: null },
     claimExpiresAt: { type: Date, default: null },
+    assignedAt: { type: Date, default: null },
+    claimToken: { type: String, default: null },
   },
   { timestamps: { createdAt: "createdAt", updatedAt: false } },
 );
