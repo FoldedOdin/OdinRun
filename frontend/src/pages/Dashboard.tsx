@@ -12,7 +12,7 @@ export default function Dashboard(): ReactElement {
       <div>
         <h2 className="text-2xl font-semibold text-earth-950 tracking-tight">Dashboard</h2>
         <p className="text-sm text-earth-600 mt-1">
-          Welcome to PipelineOS. Here is your system at a glance.
+          Welcome to OdinRun. Here is your system at a glance.
         </p>
       </div>
 

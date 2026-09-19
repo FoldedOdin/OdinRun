@@ -12,7 +12,6 @@ import Login from "./pages/Login";
 import Settings from "./pages/Settings";
 import AiHistory from "./pages/AiHistory";
 import NotFound from "./pages/NotFound";
-import Support from "./pages/Support";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import TermsConditions from "./pages/TermsConditions";
 import Repositories from "./pages/Repositories";
@@ -105,7 +104,6 @@ export default function App(): ReactElement {
           <Route path="/history" element={<AiHistory />} />
           <Route path="/metrics" element={<Metrics />} />
           <Route path="/settings" element={<Settings />} />
-          <Route path="/support" element={<Support />} />
           <Route path="/help" element={<Help />} />
           <Route path="/privacy" element={<PrivacyPolicy />} />
           <Route path="/terms" element={<TermsConditions />} />
@@ -116,9 +114,8 @@ export default function App(): ReactElement {
       {!isLoginPage && !isSetupPage && (
         <footer className="mx-auto max-w-6xl w-full px-6 py-8 mt-auto border-t border-earth-300">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-earth-600">
-            <p>© {new Date().getFullYear()} PipelineOS. All rights reserved.</p>
+            <p>© {new Date().getFullYear()} OdinRun. All rights reserved.</p>
             <div className="flex items-center gap-4">
-              <Link to="/support" className="hover:text-earth-950 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-earth-400 rounded">Support</Link>
               <Link to="/help" className="hover:text-earth-950 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-earth-400 rounded">Help & Guides</Link>
               <Link to="/privacy" className="hover:text-earth-950 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-earth-400 rounded">Privacy Policy</Link>
               <Link to="/terms" className="hover:text-earth-950 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-earth-400 rounded">Terms of Service</Link>

@@ -11,10 +11,10 @@ describe("App shell", () => {
       </MemoryRouter>,
     );
 
-    expect(html).toContain("PipelineOS");
+    expect(html).toContain("OdinRun");
     expect(html).toContain("Runs");
     expect(html).toContain("Dashboard");
     expect(html).toContain("Rules");
-    expect(html).toContain("Intelligence dashboard");
+    expect(html).toContain("Welcome to OdinRun");
   });
 });
