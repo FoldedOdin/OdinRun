@@ -28,7 +28,7 @@ function generateJwt(username, secretKey) {
 
 async function main() {
   const commitSha = 'seed';
-  const pipelineId = 'foldedodin/PipelineOS';
+  const pipelineId = 'FoldedOdin/OdinRun';
 
   // 1. Read the local pipeline config file (.odinrun.yml or .pipelineos.yml)
   let rawYaml;
