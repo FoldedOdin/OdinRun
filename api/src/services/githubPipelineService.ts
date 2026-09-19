@@ -108,12 +108,17 @@ export async function fetchPipelineYamlFromGithub(input: {
     });
   };
 
-  let res = await fetchFile(".odinrun.yml");
-  if (res.status === 404) {
-    res = await fetchFile(".pipelineos.yml");
+  const candidates = [".odinrun.yml", ".odinrun.yaml", ".pipelineos.yml", ".pipelineos.yaml"];
+  let res: Response | null = null;
+  for (const candidate of candidates) {
+    const attemptedRes = await fetchFile(candidate);
+    if (attemptedRes.status !== 404) {
+      res = attemptedRes;
+      break;
+    }
   }
 
-  if (res.status === 404) throw new Error("pipeline_yaml_not_found");
+  if (!res || res.status === 404) throw new Error("pipeline_yaml_not_found");
   if (!res.ok) {
     const body = await res.text();
     logger.warn(

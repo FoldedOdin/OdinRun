@@ -77,13 +77,13 @@ export async function processGithubWebhookEvent(input: {
     );
   }
 
-  // Fetch the pipeline configuration from GitHub
+  // Fetch the pipeline configuration from GitHub (.odinrun.yml or .pipelineos.yml)
   const { githubService } = await import("./githubService.js");
-  const rawYaml = await githubService.fetchFileContent(pipelineId, ".pipelineos.yml", commitSha);
+  const rawYaml = await githubService.fetchPipelineYaml(pipelineId, commitSha);
   if (rawYaml) {
     await container.persistence.pipelineRepository.upsertSummaryStats(pipelineId, commitSha, rawYaml);
   } else {
-    logger.warn({ pipelineId, commitSha }, "No .pipelineos.yml found, proceeding with existing config if any");
+    logger.warn({ pipelineId, commitSha }, "No .odinrun.yml or .pipelineos.yml found, proceeding with existing config if any");
   }
 
   const run = await container.persistence.runRepository.create({

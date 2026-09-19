@@ -44,8 +44,8 @@ pipelinesRouter.post("/", async (req, res, next) => {
     }
 
     // Try to fetch pipeline config from default branch (assuming HEAD or main)
-    const rawYaml = await githubService.fetchFileContent(pipelineId, ".pipelineos.yml", "HEAD") || 
-      `# Placeholder for ${pipelineId}\nsteps:\n  - name: Placeholder\n    run: echo "No .pipelineos.yml found"`;
+    const rawYaml = await githubService.fetchPipelineYaml(pipelineId, "HEAD") || 
+      `# Placeholder for ${pipelineId}\nsteps:\n  - name: Placeholder\n    run: echo "No .odinrun.yml or .pipelineos.yml found"`;
 
     let warning: string | undefined;
 
@@ -91,8 +91,8 @@ pipelinesRouter.post("/:id/trigger", async (req, res, next) => {
       return res.status(400).json({ error: "Failed to fetch latest commit from GitHub" });
     }
 
-    // Fetch .pipelineos.yml
-    const rawYaml = await githubService.fetchFileContent(pipelineId, ".pipelineos.yml", commitSha);
+    // Fetch pipeline yaml (.odinrun.yml or .pipelineos.yml)
+    const rawYaml = await githubService.fetchPipelineYaml(pipelineId, commitSha);
     if (rawYaml) {
       await container.persistence.pipelineRepository.upsertSummaryStats(pipelineId, commitSha, rawYaml);
     }

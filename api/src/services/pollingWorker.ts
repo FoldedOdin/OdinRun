@@ -60,8 +60,8 @@ export class PollingWorker {
           if (lastRun?.commitSha !== latestCommit) {
             this.logger.info({ pipelineId: pipeline.pipelineId, commit: latestCommit }, "New commit detected, triggering run");
             
-            // Fetch .pipelineos.yml
-            const rawYaml = await githubService.fetchFileContent(pipeline.pipelineId, ".pipelineos.yml", latestCommit);
+            // Fetch pipeline yaml (.odinrun.yml or .pipelineos.yml)
+            const rawYaml = await githubService.fetchPipelineYaml(pipeline.pipelineId, latestCommit);
             if (rawYaml) {
               await container.persistence.pipelineRepository.upsertSummaryStats(pipeline.pipelineId, latestCommit, rawYaml);
             }

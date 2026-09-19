@@ -104,6 +104,17 @@ export const githubService = {
     return null;
   },
 
+  async fetchPipelineYaml(repoFullName: string, ref: string): Promise<string | null> {
+    const candidates = [".odinrun.yml", ".odinrun.yaml", ".pipelineos.yml", ".pipelineos.yaml"];
+    for (const candidate of candidates) {
+      const content = await this.fetchFileContent(repoFullName, candidate, ref);
+      if (content) {
+        return content;
+      }
+    }
+    return null;
+  },
+
   async fetchLatestCommit(repoFullName: string): Promise<string | null> {
     const pat = await this.getPat();
     const headers: Record<string, string> = {

@@ -122,12 +122,14 @@ export async function executeQueuedRun(logger: Logger): Promise<void> {
       let yaml = await fetchPipelineYaml(pipelineId, commitSha, runLogger);
       if (!yaml) {
         try {
-          if (fs.existsSync(path.join(workspacePath, ".odinrun.yml"))) {
-            yaml = await fs.promises.readFile(path.join(workspacePath, ".odinrun.yml"), "utf8");
-            runLogger.info({ pipelineId, commitSha }, "using local .odinrun.yml from workspace");
-          } else {
-            yaml = await fs.promises.readFile(path.join(workspacePath, ".pipelineos.yml"), "utf8");
-            runLogger.info({ pipelineId, commitSha }, "using local .pipelineos.yml from workspace");
+          const candidates = [".odinrun.yml", ".odinrun.yaml", ".pipelineos.yml", ".pipelineos.yaml"];
+          for (const candidate of candidates) {
+            const candidatePath = path.join(workspacePath, candidate);
+            if (fs.existsSync(candidatePath)) {
+              yaml = await fs.promises.readFile(candidatePath, "utf8");
+              runLogger.info({ pipelineId, commitSha, candidate }, `using local ${candidate} from workspace`);
+              break;
+            }
           }
         } catch (err) {
           runLogger.warn({ pipelineId, commitSha, err }, "no pipeline yaml found; using demo pipeline");

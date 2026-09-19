@@ -30,14 +30,22 @@ async function main() {
   const commitSha = 'seed';
   const pipelineId = 'foldedodin/PipelineOS';
 
-  // 1. Read the local .pipelineos.yml config file
+  // 1. Read the local pipeline config file (.odinrun.yml or .pipelineos.yml)
   let rawYaml;
-  try {
-    const yamlPath = path.resolve(process.cwd(), '.pipelineos.yml');
-    rawYaml = await fs.promises.readFile(yamlPath, 'utf8');
-    console.log('Loaded pipeline configuration from .pipelineos.yml');
-  } catch (err) {
-    console.error('Error: Could not find or read .pipelineos.yml at the repository root.');
+  const candidates = ['.odinrun.yml', '.odinrun.yaml', '.pipelineos.yml', '.pipelineos.yaml'];
+  for (const candidate of candidates) {
+    try {
+      const yamlPath = path.resolve(process.cwd(), candidate);
+      rawYaml = await fs.promises.readFile(yamlPath, 'utf8');
+      console.log(`Loaded pipeline configuration from ${candidate}`);
+      break;
+    } catch {
+      // try next
+    }
+  }
+
+  if (!rawYaml) {
+    console.error('Error: Could not find or read .odinrun.yml or .pipelineos.yml at the repository root.');
     process.exit(1);
   }
 
