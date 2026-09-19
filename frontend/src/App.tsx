@@ -52,7 +52,7 @@ export default function App(): ReactElement {
                 </div>
                 <div>
                   <h1 className="text-base font-bold tracking-tight text-earth-950 flex items-center gap-2">
-                    PipelineOS
+                    OdinRun
                     <span className="inline-flex items-center rounded-2xl bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 border border-emerald-200">
                       <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
                       Active

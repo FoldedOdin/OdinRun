@@ -7,6 +7,7 @@ healthRouter.get("/health", async (_req, res) => {
   const health = await getSystemHealth();
 
   res.status(200).json({
+    ...health,
     status: health.status === "down" ? "down" : "ok",
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
@@ -18,7 +19,6 @@ healthRouter.get("/health", async (_req, res) => {
       queue: health.components.queue,
       runners: health.components.runners,
     },
-    ...health, // merge the new fields to top level
   });
 });
 

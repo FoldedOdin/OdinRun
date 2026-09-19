@@ -31,7 +31,7 @@ export default function Login(): ReactElement {
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-earth-700 shadow-sm">
             <Box className="w-7 h-7 text-white" />
           </div>
-          <h2 className="text-2xl font-bold tracking-tight text-earth-950">Welcome to PipelineOS</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-earth-950">Welcome to OdinRun</h2>
           <p className="text-sm text-earth-600">Sign in to manage your CI/CD pipelines.</p>
         </div>
 

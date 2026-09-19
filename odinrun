@@ -1,0 +1,83 @@
+#!/bin/bash
+set -e
+
+COMMAND=$1
+shift || true
+
+function show_help {
+  echo "OdinRun Command Line"
+  echo ""
+  echo "Usage: ./odinrun <command>"
+  echo ""
+  echo "Commands:"
+  echo "  start      Start OdinRun (docker compose up -d)"
+  echo "  stop       Stop OdinRun (docker compose down)"
+  echo "  restart    Restart OdinRun"
+  echo "  status     Show running containers"
+  echo "  logs       Tail container logs"
+  echo "  doctor     Run self-diagnostics"
+  echo "  update     Update and rebuild containers"
+  echo "  advanced   Use the advanced docker-compose.advanced.yml"
+}
+
+function check_pos {
+  if ! command -v pos &> /dev/null; then
+    echo "Notice: 'pos' CLI not found globally. To install it:"
+    echo "cd cli && npm install -g ."
+  fi
+}
+
+case "$COMMAND" in
+  start)
+    echo "Starting OdinRun..."
+    if [ -f "./deploy/.env" ] && grep -q -E 'MONGO_URL=|REDIS_URL=' "./deploy/.env"; then
+      echo "Detected advanced configuration in .env. Running Advanced Stack."
+      docker compose --project-directory . -f deploy/docker-compose.advanced.yml up --build -d "$@"
+    else
+      docker compose up --build -d "$@"
+    fi
+    echo "OdinRun is running. Open http://localhost:3000"
+    ;;
+  stop)
+    echo "Stopping OdinRun..."
+    docker compose down "$@"
+    ;;
+  restart)
+    echo "Restarting OdinRun..."
+    docker compose down
+    docker compose up --build -d "$@"
+    echo "OdinRun is running. Open http://localhost:3000"
+    ;;
+  status)
+    docker compose ps "$@"
+    ;;
+  logs)
+    docker compose logs -f "$@"
+    ;;
+  doctor)
+    echo "Running self-diagnostics..."
+    if command -v pos &> /dev/null; then
+      pos doctor
+    else
+      echo "Docker Compose status:"
+      docker compose ps
+      check_pos
+    fi
+    ;;
+  update)
+    echo "Pulling latest changes and rebuilding..."
+    git pull || true
+    docker compose build --no-cache "$@"
+    docker compose up -d "$@"
+    echo "OdinRun updated successfully."
+    ;;
+  advanced)
+    echo "Running Advanced Stack (with MongoDB, Redis, Jaeger)..."
+    docker compose --project-directory . -f deploy/docker-compose.advanced.yml up --build -d "$@"
+    echo "Advanced OdinRun is running. Open http://localhost:3000"
+    ;;
+  *)
+    show_help
+    exit 1
+    ;;
+esac

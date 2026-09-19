@@ -67,7 +67,7 @@ export default function SetupWizard(): ReactElement {
           <Box className="w-6 h-6 text-white" />
         </div>
         <h1 className="text-2xl font-bold tracking-tight text-earth-950">
-          Welcome to PipelineOS
+          Welcome to OdinRun
         </h1>
       </div>
 
@@ -93,7 +93,7 @@ export default function SetupWizard(): ReactElement {
             <GitBranch className="w-5 h-5" /> Connect Repository
           </h2>
           <p className="text-earth-700">
-            PipelineOS works with GitHub. Enter a public or private repository URL you've installed the PipelineOS app on.
+            OdinRun works with GitHub. Enter a public or private repository URL you've connected.
           </p>
           <div>
             <label className="block text-sm font-medium text-earth-900 mb-1">Repository URL</label>

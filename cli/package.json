@@ -1,7 +1,7 @@
 {
-  "name": "@pipelineos/cli",
+  "name": "@odinrun/cli",
   "version": "1.0.0",
-  "description": "PipelineOS CLI",
+  "description": "OdinRun CLI",
   "main": "dist/index.js",
   "type": "module",
   "bin": {

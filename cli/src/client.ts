@@ -5,8 +5,8 @@ export class PipelineClient {
   private apiKey: string | undefined;
 
   constructor(opts: { baseUrl?: string; apiKey?: string } = {}) {
-    this.baseUrl = opts.baseUrl || process.env.PIPELINEOS_URL || "http://localhost:3001";
-    this.apiKey = opts.apiKey || process.env.PIPELINEOS_API_KEY;
+    this.baseUrl = opts.baseUrl || process.env.ODINRUN_URL || process.env.PIPELINEOS_URL || "http://localhost:3001";
+    this.apiKey = opts.apiKey || process.env.ODINRUN_API_KEY || process.env.PIPELINEOS_API_KEY;
   }
 
   private async request(method: string, path: string, body?: any) {

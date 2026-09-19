@@ -24,7 +24,7 @@ export default function Help() {
         </div>
         <div>
           <h1 className="text-3xl font-bold text-earth-950 tracking-tight">Documentation & Guides</h1>
-          <p className="text-earth-600 text-lg mt-1">Setup instructions and configuration guides for PipelineOS.</p>
+          <p className="text-earth-600 text-lg mt-1">Setup instructions and configuration guides for OdinRun.</p>
         </div>
       </div>
 
@@ -38,7 +38,7 @@ export default function Help() {
             <h2 className="text-xl font-bold text-earth-950">GitHub App Configuration</h2>
           </div>
           <p className="text-earth-700 mb-6">
-            Connecting a GitHub App enables <strong>Advanced Mode</strong>, allowing PipelineOS to receive instant webhooks instead of polling, and enabling advanced features like Pull Request comments and secure code fetching.
+            Connecting a GitHub App enables <strong>Advanced Mode</strong>, allowing OdinRun to receive instant webhooks instead of polling, and enabling advanced features like Pull Request comments and secure code fetching.
           </p>
 
           <div className="space-y-4 text-earth-800">

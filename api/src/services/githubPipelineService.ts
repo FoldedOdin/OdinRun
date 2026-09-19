@@ -93,18 +93,25 @@ export async function fetchPipelineYamlFromGithub(input: {
 
   const token = await getInstallationAccessToken(logger);
 
-  const url =
-    `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}` +
-    `/contents/${encodeURIComponent(".pipelineos.yml")}?ref=${encodeURIComponent(refSha)}`;
+  const fetchFile = async (filePath: string) => {
+    const url =
+      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}` +
+      `/contents/${encodeURIComponent(filePath)}?ref=${encodeURIComponent(refSha)}`;
 
-  const res = await fetch(url, {
-    headers: {
-      Authorization: `token ${token}`,
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "pipelineos-api",
-    },
-  });
+    return fetch(url, {
+      headers: {
+        Authorization: `token ${token}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "odinrun-api",
+      },
+    });
+  };
+
+  let res = await fetchFile(".odinrun.yml");
+  if (res.status === 404) {
+    res = await fetchFile(".pipelineos.yml");
+  }
 
   if (res.status === 404) throw new Error("pipeline_yaml_not_found");
   if (!res.ok) {

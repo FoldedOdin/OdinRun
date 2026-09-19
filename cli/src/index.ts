@@ -11,7 +11,7 @@ import { PipelineClient } from "./client.js";
 config();
 
 // Fallback to CLI's internal .env if API key is still missing
-if (!process.env.PIPELINEOS_API_KEY) {
+if (!process.env.ODINRUN_API_KEY && !process.env.PIPELINEOS_API_KEY) {
   const __dirname = dirname(fileURLToPath(import.meta.url));
   const cliEnvPath = join(__dirname, "../.env");
   if (fs.existsSync(cliEnvPath)) {
@@ -24,7 +24,7 @@ const client = new PipelineClient();
 
 program
   .name("pos")
-  .description("PipelineOS Command Line Interface")
+  .description("OdinRun Command Line Interface")
   .version("1.0.0");
 
 // --- Rules Commands ---

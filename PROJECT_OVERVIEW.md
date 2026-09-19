@@ -1,73 +1,67 @@
-# PipelineOS — Project Overview & Roadmap
+# OdinRun — Project Overview & Architecture Roadmap
 
-**PipelineOS** is a self-hosted CI/CD runtime designed for solo developers and small teams who value simplicity, visibility, and control. It moves away from heavy, opaque CI platforms toward an understandable, Docker-backed execution engine with a live dashboard.
+**OdinRun** is a self-hosted, container-native CI/CD runtime designed for developers and teams who value simplicity, visibility, and control. It provides an understandable, Docker-backed execution engine with live container telemetry and an AI-driven failure diagnosis dashboard.
 
-## 🚀 Current Capabilities
+---
 
-PipelineOS has achieved its core **Phase 1 (MVP)** milestones. It reliably handles the "push → run → observe" loop.
+## 🚀 Completed Capabilities (v1.0 Ready)
 
-### 🔌 Core Execution Loop
+OdinRun has matured beyond basic MVP milestones into a full-featured, resilient self-hosted CI/CD ecosystem:
 
-- **GitHub Webhook Integration**: Secure HMAC-validated intake for `push` and `pull_request` events. Includes idempotency via GitHub delivery ID deduplication.
-- **Docker-Backed Runner**: Executes isolated stages defined in `.pipelineos.yml`. Stages support topological dependency resolution (DAG).
-- **Run Persistence**: MongoDB-backed state management for runs, individual stage statuses, and timing data.
-- **GitHub YAML Fetching**: Automatically retrieves pipeline definitions from the target repository at the specific commit SHA using GitHub App authentication.
+### 🔌 Core Execution & Multi-Repo Engine
 
-### 📊 Real-time Visibility
+- **GitHub Integration**: Secure HMAC-validated intake for `push` and `pull_request` events, combined with an automated background commit polling worker.
+- **Docker Container Runner**: Executes isolated pipeline stages defined in `.odinrun.yml` (or `.pipelineos.yml`). Features topological dependency resolution (DAG).
+- **Dual Database Persistence**: Operates in **Simple Mode** (SQLite) or **Advanced Mode** (MongoDB + Redis) for persistent run status tracking, stage timings, and telemetry logs.
+- **Multi-Repository Workspaces**: Tabbed repository UI allowing users to group, inspect, and isolate pipeline runs across multiple repositories.
+- **GitHub PAT & App Authentication**: Dynamically fetches pipeline definitions from target repositories at specific commit SHAs using configured PAT tokens or App credentials.
 
-- **Live Log Streaming**: WebSocket-based log fan-out from the runner to the dashboard. Watch your builds happen in real-time.
-- **Dashboard UI**: React-based interface for listing runs, viewing run details, and inspecting live or historical logs.
+### 📊 Real-time Visibility & Telemetry
 
-### 🧠 Intelligence & Reliability (Preview)
+- **Live Container Telemetry**: Streams real-time CPU & Memory utilization metrics directly from the Docker Engine API per pipeline stage.
+- **Live WebSocket Log Streaming**: Real-time log fan-out from the runner fleet to the React dashboard.
+- **Waterfall & Flow Timelines**: Interactive visual timelines for inspecting stage durations, retries, and execution paths.
 
-- **Failure Diagnosis**: Basic AI-powered root cause analysis using OpenAI (or compatible endpoints) to generate "diagnosis cards" from log errors.
-- **Flakiness Scoring**: Rolling window algorithm that calculates a "flake score" per stage to identify unstable tests or procedures.
-- **Auto-Remediation (Engine)**: An internal rules engine that can match failure patterns (e.g., network timeouts) and trigger automatic retries.
-- **Safe Operations**:
-  - **Stale Run Recovery**: Heartbeat mechanism to reclaim or fail "zombie" runs if a runner crashes.
-  - **Resource Guards**: Ingestion limits for log sizes and failsafe startup configuration validation.
+### 🧠 Intelligence & Self-Healing Reliability
+
+- **Local & Cloud AI Failure Diagnosis**: Supports both local **Ollama** models (keeping data 100% on-premise) and **OpenAI** to generate automatic root-cause analysis cards on stage failures.
+- **Auto-Remediation Engine**: Configurable rule engine matching log failure patterns (e.g. network timeouts) and triggering automated stage retries.
+- **Flakiness Scoring**: Rolling window algorithm calculating stage "flake scores" to flag unstable procedures.
+- **Fleet Resiliency & Claim Leases**: 60-second automatic claim expiration (`claimExpiresAt`) and atomic run scheduling prevent orphaned or zombie runs if a runner process crashes.
 
 ---
 
 ## 🛠️ Tech Stack
 
-- **API**: Node.js, Express, TypeScript, MongoDB (Mongoose), WebSocket (ws).
-- **Runner**: Node.js, Dockerode (Docker Engine API), YAML Parser.
-- **Frontend**: React, Vite, Tailwind CSS.
-- **Deployment**: Docker Compose for "single-click" bring-up.
+- **API**: Node.js 20+, Express, TypeScript, SQLite / MongoDB (Mongoose), Redis (Queue), WebSockets (`ws`), Pino Logger.
+- **Runner**: Node.js, Dockerode (Docker Engine API), `simple-git`, YAML Parser.
+- **Frontend**: React 18, Vite, Tailwind CSS, Lucide Icons, Recharts telemetry charts.
+- **Deployment**: Single-command bring-up (`./odinrun start` or `./odinrun advanced`).
 
 ---
 
-## 🗺️ Future Roadmap
+## 🗺️ Roadmap & Ecosystem Future
 
-The future of PipelineOS focuses on maturing the **Intelligence** layer and the **Developer Experience (DX)**.
+### 1️⃣ Advanced Intelligence & Analytics
+- **Visual Remediation Rule Builder**: UI-driven creation of auto-remediation regex rules.
+- **Stage Flakiness Heatmaps**: Multi-week visual tracking of test and stage stability.
+- **Per-Stage Compute Cost Analytics**: Real-time visualization of compute resource costs.
 
-### 1️⃣ Intelligence & Analytics (High Priority)
-
-- **Local AI Support**: Integration with **Ollama** for failure diagnosis to remove the OpenAI dependency and keep data 100% on-premise.
-- **Remediation UI**: Create a visual "Rules Builder" in the dashboard to let users define remediation logic without touching the database directly.
-- **Cost Analytics UI**: Real-time visualization of per-stage compute costs in the dashboard.
-- **Flakiness Heatmaps**: Enhanced dashboard views to track stage stability over weeks/months.
-
-### 2️⃣ Operational Maturity
-
-- **Observability Stack**: Integration of OpenTelemetry (Trace-IDs) for deep performance debugging of the CI system itself.
-- **Multi-Runner Support**: Improve the claiming logic to safely allow many runners to scale horizontally across different machines.
-- **Cache Management**: Build a dedicated system for stage-level caching (e.g., `node_modules`, `vendor/`) between runs.
-- **Secrets Management**: Secure, encrypted secret injection from the API to the Runner for sensitive build environment variables.
-
-### 3️⃣ Security & Identity
-
-- **Dashboard Auth**: Implementation of JWT-based login for the dashboard to transition from "internal-only admin" to "team-safe" visibility.
-- **Fine-grained Permissions**: Scoped access tokens for runners and webhooks to maintain a Zero Trust architecture.
-
-### 4️⃣ Extended Integration
-
-- **GitLab / Bitbucket Support**: Abstract the webhook/fetch layer to support providers beyond GitHub.
-- **Custom Notifications**: Discord/Slack/Email alerts for failed runs or auto-remediation triggers.
+### 2️⃣ Operational Scaling
+- **Distributed Fleet Auto-Scaling**: Dynamic scaling of runner containers across multiple host nodes.
+- **Stage Caching System**: Dedicated layer for caching build artifacts (`node_modules`, `vendor/`) between runs.
+- **OpenTelemetry Tracing**: Deep distributed tracing via Jaeger for system-level performance debugging.
 
 ---
 
-## 📝 Current Focus
+## 📝 Getting Started
 
-We are currently polishing the **Remediation & Intelligence** dashboard views to make the underlying algorithms actionable for the end-user.
+```bash
+# Start OdinRun (Simple Mode)
+./odinrun start
+
+# Start OdinRun (Advanced Mode: Mongo + Redis + Jaeger)
+./odinrun advanced
+```
+
+Open **[http://localhost:3000](http://localhost:3000)** to launch the Setup Wizard.

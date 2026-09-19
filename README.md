@@ -1,14 +1,14 @@
-# PipelineOS
+# OdinRun
 
 **Self-hosted, container-native CI/CD that understands your pipelines, not just runs them.**
 
-PipelineOS executes Docker-backed stages triggered by GitHub webhooks or polling triggers, then goes further:
+OdinRun executes Docker-backed stages triggered by GitHub webhooks or polling triggers, then goes further:
 it streams real-time CPU & memory telemetry, diagnoses failures with AI (Ollama / OpenAI), and lets you define auto-remediation rules. All observable through a modern React dashboard.
 No cloud lock-in. No per-seat pricing. Runs entirely on your infrastructure.
 
 ---
 
-## What makes PipelineOS different?
+## What makes OdinRun different?
 
 | Capability | Feature & How It Works |
 |---|---|
@@ -32,14 +32,14 @@ Get started in under 60 seconds without manually editing database or environment
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/FoldedOdin/PipelineOS.git
-cd PipelineOS
+git clone https://github.com/FoldedOdin/OdinRun.git
+cd OdinRun
 
 # 2. Copy default environment settings
 cp deploy/.env.example deploy/.env
 
-# 3. Start PipelineOS
-./pipelineos start
+# 3. Start OdinRun
+./odinrun start
 ```
 
 Open **[http://localhost:3000](http://localhost:3000)** to launch the Setup Wizard. It will guide you through repository onboarding, GitHub PAT setup, and automatic pipeline triggering.
@@ -49,7 +49,7 @@ Open **[http://localhost:3000](http://localhost:3000)** to launch the Setup Wiza
 For production scale and high availability:
 
 ```bash
-./pipelineos advanced
+./odinrun advanced
 ```
 
 | Service | Port | Description |
@@ -65,7 +65,7 @@ For production scale and high availability:
 
 ## Connect your repository
 
-### Step 1 — Add `.pipelineos.yml` to your repo root
+### Step 1 — Add `.odinrun.yml` (or `.pipelineos.yml`) to your repo root
 
 ```yaml
 name: "CI Build & Test"
@@ -112,11 +112,11 @@ All configuration is managed via environment variables (see [`deploy/.env.exampl
 ## CLI Reference
 
 ```bash
-./pipelineos start      # Start PipelineOS (Simple Mode: SQLite + InMemory)
-./pipelineos advanced   # Start PipelineOS (Advanced Mode: Mongo + Redis + Jaeger)
-./pipelineos stop       # Stop all running containers
-./pipelineos logs       # Tail Compose logs across all services
-./pipelineos doctor     # Run diagnostic health checks
+./odinrun start      # Start OdinRun (Simple Mode: SQLite + InMemory)
+./odinrun advanced   # Start OdinRun (Advanced Mode: Mongo + Redis + Jaeger)
+./odinrun stop       # Stop all running containers
+./odinrun logs       # Tail Compose logs across all services
+./odinrun doctor     # Run diagnostic health checks
 ```
 
 ---
