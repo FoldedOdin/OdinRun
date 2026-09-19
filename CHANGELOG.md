@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-09-20
+
+### Added
+- **Rebranded to OdinRun**:
+  - Rebranded platform to **OdinRun** with `./odinrun` CLI script (`start`, `stop`, `advanced`, `status`, `logs`, `doctor`).
+  - Supported `.odinrun.yml` pipeline schema definition with backward-compatible `.pipelineos.yml` fallback.
+- **Real-Time Docker Telemetry**:
+  - Live CPU and Memory utilization streaming from Docker Engine API per pipeline stage with visual telemetry charts.
+- **AI Failure Diagnosis (Ollama & OpenAI)**:
+  - Added support for local **Ollama** LLM models (`llama3`) for 100% on-premise AI root-cause analysis alongside OpenAI.
+- **Interactive Web Setup Wizard**:
+  - Guided onboarding wizard at `/setup` for automatic project detection and pipeline initialization.
+- **Multi-Repository Workspaces**:
+  - Tabbed repository dashboard allowing users to group, inspect, and isolate runs across multiple repositories.
+- **Resilient Fleet Scheduling & Claim Leases**:
+  - 60-second claim lease expirations (`claimExpiresAt`) and workspace fallback checks (`existsSync`) preventing queued run hangs.
+  - Case-insensitive GitHub PAT secret resolution (`github_pat` / `GITHUB_PAT`).
+- **Help & Documentation Center**:
+  - Interactive `/help` documentation page with setup guides for GitHub Integration, Ollama LLM, and pipeline configuration.
+
 ## [0.2.1] - 2026-07-13
 
 ### Fixed
