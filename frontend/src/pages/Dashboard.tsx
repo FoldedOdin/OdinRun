@@ -1,480 +1,62 @@
 import type { ReactElement } from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { apiGetJson } from "../api/client";
-import { PipelineExecutionDashboard } from "../components/PipelineExecutionDashboard";
-import { Activity, Database, Server } from "lucide-react";
-
-interface FlakinessScore {
-  stageName: string;
-  windowSize: number;
-  passes: number;
-  fails: number;
-  flakeScore: number;
-}
-
-interface FailureTrendPoint {
-  day: string;
-  totalRuns: number;
-  failedRuns: number;
-  successRuns: number;
-}
-
-interface StageCostAggregate {
-  stageName: string;
-  runs: number;
-  totalCostUsd: number;
-  avgCostUsd: number;
-  maxCostUsd: number;
-}
-
-function heatmapColor(score: number | null): string {
-  if (score === null) return "bg-latte-100";
-  const s = Math.max(0, Math.min(1, score));
-  if (s < 0.15) return "bg-emerald-200";
-  if (s < 0.35) return "bg-amber-200";
-  return "bg-rose-300";
-}
+import { Link } from "react-router-dom";
+import { SystemHealthCard } from "../components/SystemHealthCard";
+import { AlertCircle, ArrowRight, Activity } from "lucide-react";
+import { useUIMode } from "../hooks/useUIMode";
 
 export default function Dashboard(): ReactElement {
-  const [params, setParams] = useSearchParams();
-  const pipelineId = params.get("pipelineId") ?? "";
-
-  const [flakiness, setFlakiness] = useState<FlakinessScore[] | undefined>(undefined);
-  const [heatmapDays, setHeatmapDays] = useState<string[]>([]);
-  const [heatmapStages, setHeatmapStages] = useState<
-    { stageName: string; cells: (number | null)[] }[]
-  >([]);
-  const [trend, setTrend] = useState<FailureTrendPoint[]>([]);
-  const [stageCosts, setStageCosts] = useState<StageCostAggregate[] | undefined>(undefined);
-  const [error, setError] = useState<string | undefined>(undefined);
-  const [health, setHealth] = useState<
-    { status: string; services: { mongo: string; api: string } } | undefined
-  >(undefined);
-  const [pipelineIds, setPipelines] = useState<string[]>([]);
-
-  useEffect(() => {
-    void apiGetJson("/api/analytics/pipelines")
-      .then((res: unknown) => {
-        const obj = (res && typeof res === "object" ? res : {}) as { pipelines?: string[] };
-        setPipelines(obj.pipelines ?? []);
-      })
-      .catch(() => undefined);
-  }, []);
-
-  const load = useCallback(async (): Promise<void> => {
-    if (pipelineId === "") {
-      setFlakiness(undefined);
-      setHeatmapDays([]);
-      setHeatmapStages([]);
-      setTrend([]);
-      setStageCosts(undefined);
-      return;
-    }
-    setError(undefined);
-    try {
-      const encoded = encodeURIComponent(pipelineId);
-      const [flakinessRaw, heatRaw, trendRaw, costRaw, healthRaw] = await Promise.all([
-        apiGetJson(`/api/analytics/flakiness?pipelineId=${encoded}`),
-        apiGetJson(`/api/analytics/flakiness-heatmap?pipelineId=${encoded}&days=7`),
-        apiGetJson(`/api/analytics/failure-trends?days=14`),
-        apiGetJson(`/api/analytics/stage-costs?pipelineId=${encoded}&days=14&limit=10`),
-        apiGetJson(`/health`).catch(() => ({
-          status: "down",
-          services: { mongo: "unknown", api: "down" },
-        })),
-      ]);
-
-      setHealth(healthRaw as { status: string; services: { mongo: string; api: string } });
-
-      const scores: FlakinessScore[] = [];
-      if (typeof flakinessRaw === "object" && flakinessRaw !== null) {
-        const arr = (flakinessRaw as Record<string, unknown>).scores;
-        if (Array.isArray(arr)) {
-          for (const row of arr) {
-            if (typeof row !== "object" || row === null) continue;
-            const r = row as Record<string, unknown>;
-            const stageName = typeof r.stageName === "string" ? r.stageName : null;
-            if (stageName === null) continue;
-            const windowSize = typeof r.windowSize === "number" ? r.windowSize : 0;
-            const passes = typeof r.passes === "number" ? r.passes : 0;
-            const fails = typeof r.fails === "number" ? r.fails : 0;
-            const flakeScore = typeof r.flakeScore === "number" ? r.flakeScore : 0;
-            scores.push({ stageName, windowSize, passes, fails, flakeScore });
-          }
-        }
-      }
-      setFlakiness(scores);
-
-      if (typeof heatRaw === "object" && heatRaw !== null) {
-        const h = heatRaw as Record<string, unknown>;
-        const days = Array.isArray(h.days)
-          ? h.days.filter((d): d is string => typeof d === "string")
-          : [];
-        const stages: { stageName: string; cells: (number | null)[] }[] = [];
-        if (Array.isArray(h.stages)) {
-          for (const s of h.stages) {
-            if (typeof s !== "object" || s === null) continue;
-            const r = s as Record<string, unknown>;
-            const stageName = typeof r.stageName === "string" ? r.stageName : null;
-            if (stageName === null) continue;
-            const cellsRaw = r.cells;
-            const cells: (number | null)[] = [];
-            if (Array.isArray(cellsRaw)) {
-              for (const c of cellsRaw) {
-                if (c === null) cells.push(null);
-                else if (typeof c === "number" && Number.isFinite(c)) cells.push(c);
-                else cells.push(null);
-              }
-            }
-            stages.push({ stageName, cells });
-          }
-        }
-        setHeatmapDays(days);
-        setHeatmapStages(stages);
-      }
-
-      if (typeof trendRaw === "object" && trendRaw !== null) {
-        const tr = (trendRaw as Record<string, unknown>).trend;
-        const points: FailureTrendPoint[] = [];
-        if (Array.isArray(tr)) {
-          for (const p of tr) {
-            if (typeof p !== "object" || p === null) continue;
-            const o = p as Record<string, unknown>;
-            const day = typeof o.day === "string" ? o.day : "";
-            if (day === "") continue;
-            points.push({
-              day,
-              totalRuns: typeof o.totalRuns === "number" ? o.totalRuns : 0,
-              failedRuns: typeof o.failedRuns === "number" ? o.failedRuns : 0,
-              successRuns: typeof o.successRuns === "number" ? o.successRuns : 0,
-            });
-          }
-        }
-        setTrend(points);
-      }
-
-      const costs: StageCostAggregate[] = [];
-      if (typeof costRaw === "object" && costRaw !== null) {
-        const arr = (costRaw as Record<string, unknown>).topStages;
-        if (Array.isArray(arr)) {
-          for (const row of arr) {
-            if (typeof row !== "object" || row === null) continue;
-            const r = row as Record<string, unknown>;
-            const stageName = typeof r.stageName === "string" ? r.stageName : null;
-            if (!stageName) continue;
-            costs.push({
-              stageName,
-              runs: typeof r.runs === "number" ? r.runs : 0,
-              totalCostUsd: typeof r.totalCostUsd === "number" ? r.totalCostUsd : 0,
-              avgCostUsd: typeof r.avgCostUsd === "number" ? r.avgCostUsd : 0,
-              maxCostUsd: typeof r.maxCostUsd === "number" ? r.maxCostUsd : 0,
-            });
-          }
-        }
-      }
-      setStageCosts(costs);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "unknown error");
-    }
-  }, [pipelineId]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      void load();
-    }, 30_000);
-    return () => {
-      window.clearInterval(id);
-    };
-  }, [load]);
-
-  const maxFailed = useMemo(() => {
-    let m = 1;
-    for (const p of trend) {
-      if (p.failedRuns > m) m = p.failedRuns;
-    }
-    return m;
-  }, [trend]);
+  const { isAdvanced } = useUIMode();
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-semibold text-latte-950 tracking-tight">Intelligence Dashboard</h2>
-          <p className="text-sm text-latte-600 mt-1">
-            Flakiness scores, heatmap (per stage × day), and run failure trends.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {health && (
-            <div className="flex items-center gap-4 rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-4 py-2 text-sm shadow-sm">
-              <span className="font-semibold text-latte-800 flex items-center gap-2">
-                <Activity className="w-4 h-4 text-latte-500" />
-                Status
-              </span>
-              <div className="flex items-center gap-3">
-                <span
-                  className={`flex items-center gap-1.5 ${health.services.api === "up" ? "text-emerald-700" : "text-rose-700"}`}
-                >
-                  <Server className="w-4 h-4" />
-                  API
-                  <span
-                    className={`h-2 w-2 rounded-full ${health.services.api === "up" ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" : "bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]"}`}
-                  />
-                </span>
-                <span className="w-px h-4 bg-latte-200"></span>
-                <span
-                  className={`flex items-center gap-1.5 ${health.services.mongo === "up" ? "text-emerald-700" : "text-rose-700"}`}
-                >
-                  <Database className="w-4 h-4" />
-                  DB
-                  <span
-                    className={`h-2 w-2 rounded-full ${health.services.mongo === "up" ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" : "bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]"}`}
-                  />
-                </span>
-              </div>
-            </div>
-          )}
-          <Link
-            className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-4 py-2 text-sm font-medium text-latte-800 hover:bg-latte-50 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400"
-            to="/runners"
-          >
-            Runners
-          </Link>
-          <Link
-            className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-4 py-2 text-sm font-medium text-latte-800 hover:bg-latte-50 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400"
-            to="/runs"
-          >
-            Runs
-          </Link>
-        </div>
-      </div>
-
-      <PipelineExecutionDashboard />
-
-      <div className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-5 shadow-sm">
-        <label className="block text-sm font-medium text-latte-800" htmlFor="pipelineId">
-          Pipeline ID
-        </label>
-        <div className="mt-2 flex flex-wrap gap-3">
-          <input
-            id="pipelineId"
-            list="pipelines-list"
-            className="min-w-[260px] flex-1 rounded-2xl border border-latte-300 bg-latte-50 px-4 py-2 text-sm text-latte-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400 transition-shadow"
-            placeholder="e.g. owner/repo"
-            defaultValue={pipelineId}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                const v = (e.target as HTMLInputElement).value.trim();
-                setParams(v ? { pipelineId: v } : {});
-              }
-            }}
-          />
-          <datalist id="pipelines-list">
-            {pipelineIds.map((id) => (
-              <option key={id} value={id} />
-            ))}
-          </datalist>
-          <button
-            type="button"
-            className="rounded-2xl bg-latte-700 px-5 py-2 text-sm font-medium text-white hover:bg-latte-800 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400 focus-visible:ring-offset-2"
-            onClick={() => {
-              const el = document.getElementById("pipelineId") as HTMLInputElement | null;
-              const v = el?.value.trim() ?? "";
-              setParams(v ? { pipelineId: v } : {});
-            }}
-          >
-            Load
-          </button>
-        </div>
-      </div>
-
-      {error !== undefined ? (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
-          {error}
-        </div>
-      ) : null}
-
-      {pipelineId === "" ? (
-        <p className="text-sm text-latte-600 bg-latte-50 rounded-2xl p-4 border border-latte-300">
-          Enter a pipeline id to load flakiness and heatmap.
+    <div className="space-y-8 max-w-5xl mx-auto">
+      <div>
+        <h2 className="text-2xl font-semibold text-earth-950 tracking-tight">Dashboard</h2>
+        <p className="text-sm text-earth-600 mt-1">
+          Welcome to PipelineOS. Here is your system at a glance.
         </p>
-      ) : (
-        <>
-          <section className="space-y-4">
-            <h3 className="text-lg font-semibold text-latte-950 tracking-tight">Rolling Window Flakiness</h3>
-            {flakiness === undefined ? (
-              <p className="text-sm text-latte-600">Loading…</p>
-            ) : flakiness.length === 0 ? (
-              <p className="text-sm text-latte-600 bg-latte-50 rounded-2xl p-4 border border-latte-300">
-                No stage outcomes yet. Complete runs to populate scores.
-              </p>
-            ) : (
-              <div className="overflow-x-auto rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 shadow-sm">
-                <table className="min-w-full text-left text-sm text-latte-800">
-                  <thead className="bg-latte-50 text-xs uppercase text-latte-600 font-medium">
-                    <tr>
-                      <th className="px-5 py-3">Stage</th>
-                      <th className="px-5 py-3">Window</th>
-                      <th className="px-5 py-3">Pass / fail</th>
-                      <th className="px-5 py-3">Flake score</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {flakiness.map((row) => (
-                      <tr key={row.stageName} className="hover:bg-latte-50/50 transition-colors">
-                        <td className="px-5 py-3 font-mono text-latte-950 font-medium">{row.stageName}</td>
-                        <td className="px-5 py-3 font-mono text-latte-700">
-                          {String(row.windowSize)}
-                        </td>
-                        <td className="px-5 py-3 font-mono text-latte-700">
-                          {String(row.passes)} / {String(row.fails)}
-                        </td>
-                        <td className="px-5 py-3 font-mono text-latte-700 font-medium">
-                          {row.flakeScore.toFixed(3)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
+      </div>
 
-          <section className="space-y-4">
-            <h3 className="text-lg font-semibold text-latte-950 tracking-tight">Heatmap (7 days, UTC)</h3>
-            {heatmapStages.length === 0 ? (
-              <p className="text-sm text-latte-600 bg-latte-50 rounded-2xl p-4 border border-latte-300">
-                No heatmap rows yet.
-              </p>
-            ) : (
-              <div className="overflow-x-auto rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 shadow-sm">
-                <table className="min-w-full border-collapse text-xs">
-                  <thead>
-                    <tr>
-                      <th className="sticky left-0 z-10 border-b border-latte-300 bg-latte-50 px-4 py-3 text-left text-latte-600 font-medium uppercase tracking-wider">
-                        Stage
-                      </th>
-                      {heatmapDays.map((d) => (
-                        <th
-                          key={d}
-                          className="border-b border-latte-300 px-2 py-3 text-center text-latte-600 font-medium"
-                        >
-                          {d.slice(5)}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {heatmapStages.map((row) => (
-                      <tr key={row.stageName}>
-                        <td className="sticky left-0 z-10 border-t border-latte-200 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-4 py-2 font-mono text-latte-800 font-medium shadow-[1px_0_0_rgba(226,232,240,1)]">
-                          {row.stageName}
-                        </td>
-                        {row.cells.map((cell, i) => (
-                          <td
-                            key={`${row.stageName}-${heatmapDays[i] ?? i}`}
-                            className="border-t border-latte-200 p-1"
-                          >
-                            <div
-                              className={`h-8 w-8 rounded-2xl mx-auto ${heatmapColor(cell)}`}
-                              title={cell === null ? "no data" : `flake ${cell.toFixed(2)}`}
-                            />
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <p className="text-xs text-latte-600">
-              Deeper red = higher mixed pass/fail rate that day. Green = stable. Empty = no terminal
-              outcomes.
-            </p>
-          </section>
-        </>
-      )}
+      <SystemHealthCard />
 
-      <section className="space-y-4">
-        <h3 className="text-lg font-semibold text-latte-950 tracking-tight">
-          Failure trend (all pipelines, last 14 days)
-        </h3>
-        {trend.length === 0 ? (
-          <p className="text-sm text-latte-600 bg-latte-50 rounded-2xl p-4 border border-latte-300">
-            No completed runs in range.
-          </p>
-        ) : (
-          <div className="space-y-3 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-5 rounded-2xl border border-latte-300 shadow-sm">
-            {trend.map((p) => {
-              const w = maxFailed > 0 ? Math.round((p.failedRuns / maxFailed) * 100) : 0;
-              return (
-                <div key={p.day} className="flex items-center gap-4 text-sm">
-                  <div className="w-24 shrink-0 font-mono text-latte-700 font-medium">{p.day}</div>
-                  <div className="h-3 flex-1 overflow-hidden rounded-full bg-latte-100">
-                    <div className="h-full bg-rose-400 rounded-full" style={{ width: `${String(w)}%` }} />
-                  </div>
-                  <div className="w-24 shrink-0 text-right text-latte-600">
-                    <span className="text-rose-600 font-medium">{String(p.failedRuns)}</span> / {String(p.totalRuns)}
-                  </div>
-                </div>
-              );
-            })}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="rounded-2xl border border-earth-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-6 shadow-sm flex flex-col h-full">
+          <div className="flex items-center gap-2 mb-4">
+            <AlertCircle className="w-5 h-5 text-earth-700" />
+            <h3 className="text-lg font-semibold text-earth-950">Needs Attention</h3>
           </div>
-        )}
-      </section>
+          
+          <div className="flex-1 flex flex-col justify-center items-center text-center p-6 bg-earth-50/50 rounded-xl border border-earth-200 border-dashed">
+            <p className="text-sm text-earth-600 mb-2">No failed pipelines or active alerts.</p>
+            <p className="text-xs text-earth-400">Everything is running smoothly.</p>
+          </div>
+        </div>
 
-      {pipelineId !== "" ? (
-        <section className="space-y-4">
-          <h3 className="text-lg font-semibold text-latte-950 tracking-tight">Top stage cost (last 14 days)</h3>
-          {stageCosts === undefined ? (
-            <p className="text-sm text-latte-600">Loading…</p>
-          ) : stageCosts.length === 0 ? (
-            <p className="text-sm text-latte-600 bg-latte-50 rounded-2xl p-4 border border-latte-300">
-              No cost metrics recorded yet. Run pipelines to populate stage costs.
-            </p>
-          ) : (
-            <div className="overflow-x-auto rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 shadow-sm">
-              <table className="min-w-full text-left text-sm text-latte-800">
-                <thead className="bg-latte-50 text-xs uppercase text-latte-600 font-medium">
-                  <tr>
-                    <th className="px-5 py-3">Stage</th>
-                    <th className="px-5 py-3">Runs</th>
-                    <th className="px-5 py-3">Total</th>
-                    <th className="px-5 py-3">Avg</th>
-                    <th className="px-5 py-3">Max</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {stageCosts.map((row) => (
-                    <tr key={row.stageName} className="hover:bg-latte-50/50 transition-colors">
-                      <td className="px-5 py-3 font-mono text-latte-950 font-medium">{row.stageName}</td>
-                      <td className="px-5 py-3 font-mono text-latte-700">{String(row.runs)}</td>
-                      <td className="px-5 py-3 font-mono text-latte-700 font-medium">
-                        ${row.totalCostUsd.toFixed(4)}
-                      </td>
-                      <td className="px-5 py-3 font-mono text-latte-700">
-                        ${row.avgCostUsd.toFixed(4)}
-                      </td>
-                      <td className="px-5 py-3 font-mono text-latte-700">
-                        ${row.maxCostUsd.toFixed(4)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <p className="text-xs text-latte-600">
-            Estimated cost uses runner env pricing (`COST_CPU_USD_PER_CPU_SECOND`,
-            `COST_MEM_USD_PER_GB_SECOND`). Defaults to 0 until configured.
-          </p>
-        </section>
-      ) : null}
+        <div className="rounded-2xl border border-earth-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-6 shadow-sm flex flex-col h-full">
+          <div className="flex items-center gap-2 mb-4">
+            <Activity className="w-5 h-5 text-earth-700" />
+            <h3 className="text-lg font-semibold text-earth-950">Quick Actions</h3>
+          </div>
+          
+          <div className="flex flex-col gap-3">
+            <Link to="/runs" className="flex items-center justify-between p-4 bg-earth-50 hover:bg-earth-100 rounded-xl border border-earth-200 transition-colors group">
+              <span className="font-medium text-earth-900">View Recent Runs</span>
+              <ArrowRight className="w-4 h-4 text-earth-400 group-hover:text-earth-600 transition-colors" />
+            </Link>
+            
+            <Link to="/runners" className="flex items-center justify-between p-4 bg-earth-50 hover:bg-earth-100 rounded-xl border border-earth-200 transition-colors group">
+              <span className="font-medium text-earth-900">Manage Runner Fleet</span>
+              <ArrowRight className="w-4 h-4 text-earth-400 group-hover:text-earth-600 transition-colors" />
+            </Link>
+
+            {isAdvanced && (
+              <Link to="/metrics" className="flex items-center justify-between p-4 bg-earth-50 hover:bg-earth-100 rounded-xl border border-earth-200 transition-colors group">
+                <span className="font-medium text-earth-900">View Advanced Metrics</span>
+                <ArrowRight className="w-4 h-4 text-earth-400 group-hover:text-earth-600 transition-colors" />
+              </Link>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

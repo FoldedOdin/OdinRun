@@ -3,8 +3,8 @@ import StatusBadge from "../StatusBadge";
 import { TimelineStage, StageStatus } from "./types";
 
 const nodeStyles: Record<StageStatus, string> = {
-  pending: "border-latte-300 bg-latte-50 text-latte-600",
-  running: "border-latte-300 bg-latte-50 text-latte-800",
+  pending: "border-earth-300 bg-earth-50 text-earth-600",
+  running: "border-earth-300 bg-earth-50 text-earth-800",
   success: "border-emerald-200 bg-emerald-50 text-emerald-700",
   failed: "border-rose-200 bg-rose-50 text-rose-700",
   skipped: "border-amber-200 bg-amber-50 text-amber-700",
@@ -34,7 +34,7 @@ export default function FlowView({ stages }: { stages: TimelineStage[] }): React
               <p className="font-mono text-xs font-medium opacity-80">{stage.durationLabel}</p>
             </div>
             {index < stages.length - 1 ? (
-              <div className="h-0.5 w-8 bg-latte-200" aria-hidden="true" />
+              <div className="h-0.5 w-8 bg-earth-200" aria-hidden="true" />
             ) : null}
           </li>
         ))}

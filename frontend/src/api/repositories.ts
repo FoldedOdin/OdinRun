@@ -12,13 +12,13 @@ export async function getRepositories(): Promise<PipelineDTO[]> {
   return res.json();
 }
 
-export async function connectRepository(pipelineId: string, webhookUrl: string): Promise<PipelineDTO> {
+export async function connectRepository(pipelineId: string, webhookUrl: string, autoConfigureWebhook: boolean = false): Promise<PipelineDTO> {
   const res = await fetch("/api/pipelines", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ pipelineId, webhookUrl }),
+    body: JSON.stringify({ pipelineId, webhookUrl, autoConfigureWebhook }),
   });
   if (!res.ok) {
     const errorData = await res.json().catch(() => ({}));

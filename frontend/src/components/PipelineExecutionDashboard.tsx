@@ -34,7 +34,7 @@ function stageStatusPill(status: StageInfo["status"]): { bg: string; text: strin
   switch (status) {
     case "running":
       return {
-        bg: "bg-latte-50 border-latte-200 text-latte-800 ring-1 ring-latte-100 shadow-sm animate-pulse",
+        bg: "bg-earth-50 border-earth-200 text-earth-800 ring-1 ring-earth-100 shadow-sm animate-pulse",
         text: "Running",
         icon: "⚡",
       };
@@ -58,7 +58,7 @@ function stageStatusPill(status: StageInfo["status"]): { bg: string; text: strin
       };
     default:
       return {
-        bg: "bg-latte-50 border-latte-300 text-latte-600",
+        bg: "bg-earth-50 border-earth-300 text-earth-600",
         text: "Pending",
         icon: "⏳",
       };
@@ -123,11 +123,11 @@ export const PipelineExecutionDashboard: React.FC = () => {
   const totalMaxSlots = runners.reduce((acc, r) => acc + (r.maxConcurrentRuns ?? 1), 0);
 
   return (
-    <div className="mb-8 rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-6 shadow-sm">
+    <div className="mb-8 rounded-2xl border border-earth-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-6 shadow-sm">
       {/* Header */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-latte-200 pb-5">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-earth-200 pb-5">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-latte-200 bg-latte-50 text-latte-700 shadow-sm">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-earth-200 bg-earth-50 text-earth-700 shadow-sm">
             <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
                 strokeLinecap="round"
@@ -139,28 +139,28 @@ export const PipelineExecutionDashboard: React.FC = () => {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-lg font-bold text-latte-950 tracking-wide">
+              <h2 className="text-lg font-bold text-earth-950 tracking-wide">
                 Pipeline Execution Dashboard
               </h2>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-latte-200 bg-latte-50 px-2.5 py-0.5 text-[11px] font-medium text-latte-800">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-earth-200 bg-earth-50 px-2.5 py-0.5 text-[11px] font-medium text-earth-800">
                 <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-latte-400 opacity-75"></span>
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-latte-500"></span>
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-earth-400 opacity-75"></span>
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-earth-500"></span>
                 </span>
                 LIVE STREAM
               </span>
             </div>
-            <p className="text-xs text-latte-600 mt-0.5">
+            <p className="text-xs text-earth-600 mt-0.5">
               Real-time control plane monitoring active pipeline executions and runner slots
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 text-xs text-latte-600 font-mono font-medium">
+        <div className="flex items-center gap-3 text-xs text-earth-600 font-mono font-medium">
           <span>Refreshed: {lastRefreshed.toLocaleTimeString()}</span>
           <button
             onClick={() => void fetchData()}
-            className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-2.5 py-1.5 text-latte-800 hover:bg-latte-50 transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400"
+            className="rounded-2xl border border-earth-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-2.5 py-1.5 text-earth-800 hover:bg-earth-50 transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-earth-400"
           >
             ↻ Refresh
           </button>
@@ -170,20 +170,20 @@ export const PipelineExecutionDashboard: React.FC = () => {
       {/* KPI Cards Grid */}
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* Active Runs */}
-        <div className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-5 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wider text-latte-600">
+        <div className="rounded-2xl border border-earth-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-5 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wider text-earth-600">
             <span>Active Runs</span>
-            <span className="text-latte-700">⚡</span>
+            <span className="text-earth-700">⚡</span>
           </div>
-          <div className="mt-3 font-mono text-3xl font-bold text-latte-950">
+          <div className="mt-3 font-mono text-3xl font-bold text-earth-950">
             {activeRuns.length}{" "}
-            <span className="text-xs font-normal text-latte-600 font-sans">
+            <span className="text-xs font-normal text-earth-600 font-sans">
               ({runningRuns.length} running, {queuedRuns.length} queued)
             </span>
           </div>
-          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-latte-100">
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-earth-100">
             <div
-              className="h-full bg-latte-500 transition-all duration-300 rounded-full"
+              className="h-full bg-earth-500 transition-all duration-300 rounded-full"
               style={{
                 width: `${Math.min((runningRuns.length / Math.max(runs.length, 1)) * 100, 100)}%`,
               }}
@@ -192,30 +192,30 @@ export const PipelineExecutionDashboard: React.FC = () => {
         </div>
 
         {/* Executing Stages */}
-        <div className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-5 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wider text-latte-600">
+        <div className="rounded-2xl border border-earth-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-5 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wider text-earth-600">
             <span>Executing Stages</span>
             <span className="text-emerald-600">⚙</span>
           </div>
           <div className="mt-3 font-mono text-3xl font-bold text-emerald-600">
-            {activeStagesCount} <span className="text-xs font-normal text-latte-600 font-sans">active containers</span>
+            {activeStagesCount} <span className="text-xs font-normal text-earth-600 font-sans">active containers</span>
           </div>
-          <div className="mt-3 text-[11px] text-latte-600 font-medium">
+          <div className="mt-3 text-[11px] text-earth-600 font-medium">
             Docker Engine API telemetry active
           </div>
         </div>
 
         {/* Runner Slot Load */}
-        <div className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-5 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wider text-latte-600">
+        <div className="rounded-2xl border border-earth-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-5 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wider text-earth-600">
             <span>Runner Slot Load</span>
             <span className="text-violet-600">🖥</span>
           </div>
           <div className="mt-3 font-mono text-3xl font-bold text-violet-600">
             {totalActiveSlots} / {Math.max(totalMaxSlots, 1)}{" "}
-            <span className="text-xs font-normal text-latte-600 font-sans">slots in-use</span>
+            <span className="text-xs font-normal text-earth-600 font-sans">slots in-use</span>
           </div>
-          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-latte-100">
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-earth-100">
             <div
               className="h-full bg-violet-500 transition-all duration-300 rounded-full"
               style={{
@@ -226,15 +226,15 @@ export const PipelineExecutionDashboard: React.FC = () => {
         </div>
 
         {/* Connected Worker Nodes */}
-        <div className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-5 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wider text-latte-600">
+        <div className="rounded-2xl border border-earth-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-5 shadow-sm">
+          <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wider text-earth-600">
             <span>Runner Nodes</span>
             <span className="text-cyan-600">🌐</span>
           </div>
           <div className="mt-3 font-mono text-3xl font-bold text-cyan-600">
-            {runners.length} <span className="text-xs font-normal text-latte-600 font-sans">online</span>
+            {runners.length} <span className="text-xs font-normal text-earth-600 font-sans">online</span>
           </div>
-          <div className="mt-3 text-[12px] font-medium text-latte-600">
+          <div className="mt-3 text-[12px] font-medium text-earth-600">
             <Link to="/runners" className="text-cyan-600 hover:text-cyan-700 hover:underline">
               Manage runner agents →
             </Link>
@@ -244,21 +244,21 @@ export const PipelineExecutionDashboard: React.FC = () => {
 
       {/* Active Executions List */}
       <div>
-        <h3 className="mb-4 text-sm font-semibold tracking-wide text-latte-950 border-b border-latte-200 pb-2">
+        <h3 className="mb-4 text-sm font-semibold tracking-wide text-earth-950 border-b border-earth-200 pb-2">
           Live Executions & Active Stage Progress
         </h3>
 
         {loading && runs.length === 0 ? (
-          <div className="rounded-2xl border border-latte-300 bg-latte-50 p-6 text-center text-sm text-latte-600">
+          <div className="rounded-2xl border border-earth-300 bg-earth-50 p-6 text-center text-sm text-earth-600">
             Loading live execution state...
           </div>
         ) : activeRuns.length === 0 ? (
-          <div className="rounded-2xl border border-latte-300 bg-latte-50 p-8 text-center">
-            <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-latte-200 text-latte-600 mb-3 shadow-sm border border-latte-400">
+          <div className="rounded-2xl border border-earth-300 bg-earth-50 p-8 text-center">
+            <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-earth-200 text-earth-600 mb-3 shadow-sm border border-earth-400">
               ✓
             </div>
-            <p className="text-base font-medium text-latte-950">No active runs executing right now</p>
-            <p className="text-sm text-latte-600 mt-1 max-w-sm mx-auto">
+            <p className="text-base font-medium text-earth-950">No active runs executing right now</p>
+            <p className="text-sm text-earth-600 mt-1 max-w-sm mx-auto">
               Trigger a build via git push, webhook, or replay an existing run to watch stages progress live.
             </p>
           </div>
@@ -267,19 +267,19 @@ export const PipelineExecutionDashboard: React.FC = () => {
             {activeRuns.map((run) => (
               <div
                 key={run.id}
-                className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-5 shadow-sm transition-all hover:border-latte-400 hover:shadow-md"
+                className="rounded-2xl border border-earth-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-5 shadow-sm transition-all hover:border-earth-400 hover:shadow-md"
               >
                 <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
                   <div className="flex items-center gap-4">
                     <StatusBadge status={run.status} />
                     <div>
-                      <div className="font-semibold text-latte-950 text-base">
+                      <div className="font-semibold text-earth-950 text-base">
                         {run.pipelineId}
                       </div>
-                      <div className="font-mono text-xs text-latte-700 mt-1">
-                        <span className="text-latte-600 font-medium">branch:</span> {run.branch}{" "}
+                      <div className="font-mono text-xs text-earth-700 mt-1">
+                        <span className="text-earth-600 font-medium">branch:</span> {run.branch}{" "}
                         <span className="mx-1.5 text-slate-300">·</span>
-                        <span className="text-latte-600 font-medium">commit:</span>{" "}
+                        <span className="text-earth-600 font-medium">commit:</span>{" "}
                         {run.commitSha ? run.commitSha.slice(0, 8) : "--"}
                       </div>
                     </div>
@@ -288,13 +288,13 @@ export const PipelineExecutionDashboard: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <Link
                       to={`/runs/${run.id}/logs`}
-                      className="rounded-2xl bg-latte-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-latte-800 transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400"
+                      className="rounded-2xl bg-earth-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-earth-800 transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-earth-400"
                     >
                       ⚡ View Live Logs
                     </Link>
                     <Link
                       to={`/runs/${run.id}`}
-                      className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-3 py-1.5 text-xs font-medium text-latte-800 hover:bg-latte-50 transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400"
+                      className="rounded-2xl border border-earth-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 px-3 py-1.5 text-xs font-medium text-earth-800 hover:bg-earth-50 transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-earth-400"
                     >
                       Run Details →
                     </Link>
@@ -303,8 +303,8 @@ export const PipelineExecutionDashboard: React.FC = () => {
 
                 {/* Stage Flow Pills */}
                 {run.stages && run.stages.length > 0 ? (
-                  <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-latte-200">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-latte-600 mr-2">
+                  <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-earth-200">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-earth-600 mr-2">
                       Stages:
                     </span>
                     {run.stages.map((st) => {
@@ -324,7 +324,7 @@ export const PipelineExecutionDashboard: React.FC = () => {
                     })}
                   </div>
                 ) : (
-                  <div className="pt-3 border-t border-latte-200 text-xs text-latte-600 font-mono italic">
+                  <div className="pt-3 border-t border-earth-200 text-xs text-earth-600 font-mono italic">
                     Stages initializing...
                   </div>
                 )}

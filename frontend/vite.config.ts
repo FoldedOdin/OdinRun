@@ -3,6 +3,7 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react()],
+  cacheDir: '/tmp/vite_cache_pos',
   server: {
     host: "0.0.0.0",
     port: 3000,

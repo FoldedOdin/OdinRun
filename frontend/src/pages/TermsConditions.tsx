@@ -1,12 +1,12 @@
 export default function TermsConditions() {
   return (
     <div className="max-w-3xl mx-auto py-12">
-      <div className="mb-10 border-b border-latte-300 pb-8">
-        <h1 className="text-3xl font-bold text-latte-950 tracking-tight mb-3">Terms of Service</h1>
-        <p className="text-latte-600">Last updated: August 2026</p>
+      <div className="mb-10 border-b border-earth-300 pb-8">
+        <h1 className="text-3xl font-bold text-earth-950 tracking-tight mb-3">Terms of Service</h1>
+        <p className="text-earth-600">Last updated: August 2026</p>
       </div>
 
-      <div className="prose prose-slate max-w-none prose-headings:font-bold prose-headings:tracking-tight prose-a:text-latte-700">
+      <div className="prose prose-slate max-w-none prose-headings:font-bold prose-headings:tracking-tight prose-a:text-earth-700">
         <h3>1. Acceptance of Terms</h3>
         <p>
           By accessing and using PipelineOS, you agree to be bound by these Terms of Service. If you do not agree to these terms, please do not use our services.

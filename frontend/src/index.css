@@ -4,6 +4,14 @@
 
 @layer base {
   body {
-    @apply bg-latte-50 text-latte-900;
+    @apply text-earth-900 bg-earth-50;
+    
+    background-image: 
+      radial-gradient(at 0% 0%, theme('colors.earth.100') 0px, transparent 50%),
+      radial-gradient(at 100% 0%, theme('colors.sage.50') 0px, transparent 50%),
+      radial-gradient(at 100% 100%, theme('colors.terracotta.50') 0px, transparent 50%),
+      radial-gradient(at 0% 100%, theme('colors.earth.100') 0px, transparent 50%);
+    background-attachment: fixed;
+    background-size: cover;
   }
 }

@@ -6,7 +6,7 @@ import { StageView } from "./types";
 
 const statusDotColors = {
   pending: "bg-slate-300 ring-slate-100",
-  running: "bg-latte-400 ring-latte-100 animate-pulse",
+  running: "bg-earth-400 ring-earth-100 animate-pulse",
   success: "bg-emerald-400 ring-emerald-100",
   failed: "bg-rose-400 ring-rose-100",
   skipped: "bg-amber-400 ring-amber-100",
@@ -51,7 +51,7 @@ export default function StageTimelineItem({
 
       {/* Row Header (Clickable) */}
       <div
-        className="group flex cursor-pointer flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 rounded-2xl p-2.5 hover:bg-latte-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400 focus-visible:bg-latte-50"
+        className="group flex cursor-pointer flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 rounded-2xl p-2.5 hover:bg-earth-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-earth-400 focus-visible:bg-earth-50"
         onClick={() => { setExpanded(!expanded); }}
         role="button"
         tabIndex={0}
@@ -63,15 +63,15 @@ export default function StageTimelineItem({
         }}
       >
         <div className="flex items-center gap-3 sm:gap-4">
-          <span className="font-mono text-xs font-medium text-latte-600 w-16 shrink-0">{startTime}</span>
-          <span className="font-semibold text-latte-800 group-hover:text-latte-950 transition-colors">
+          <span className="font-mono text-xs font-medium text-earth-600 w-16 shrink-0">{startTime}</span>
+          <span className="font-semibold text-earth-800 group-hover:text-earth-950 transition-colors">
             {stage.name}
           </span>
         </div>
         <div className="flex items-center gap-3">
-          <span className="font-mono text-xs font-medium text-latte-600">{stage.durationLabel}</span>
+          <span className="font-mono text-xs font-medium text-earth-600">{stage.durationLabel}</span>
           <StatusBadge status={mappedStatus} />
-          <span className="text-latte-500 group-hover:text-latte-700 transition-colors">
+          <span className="text-earth-500 group-hover:text-earth-700 transition-colors">
             {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </span>
         </div>

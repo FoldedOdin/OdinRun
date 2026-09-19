@@ -35,7 +35,7 @@ export function parseAnsiLine(line: string): AnsiSegment[] {
         isBold = false;
       } else if (c === 1) {
         isBold = true;
-      } else if (c === 30) activeColor = "text-latte-600";
+      } else if (c === 30) activeColor = "text-earth-600";
       else if (c === 31) activeColor = "text-rose-400 font-semibold";
       else if (c === 32) activeColor = "text-emerald-400 font-semibold";
       else if (c === 33) activeColor = "text-amber-300 font-semibold";
@@ -43,7 +43,7 @@ export function parseAnsiLine(line: string): AnsiSegment[] {
       else if (c === 35) activeColor = "text-violet-400";
       else if (c === 36) activeColor = "text-cyan-400";
       else if (c === 37) activeColor = "text-slate-100";
-      else if (c === 90) activeColor = "text-latte-600";
+      else if (c === 90) activeColor = "text-earth-600";
       else if (c === 91) activeColor = "text-rose-300 font-semibold";
       else if (c === 92) activeColor = "text-emerald-300 font-semibold";
       else if (c === 93) activeColor = "text-amber-200 font-semibold";
@@ -93,7 +93,7 @@ export const FormattedLogLine: React.FC<{ line: string }> = ({ line }) => {
     <div className="flex flex-wrap items-baseline gap-x-1.5 leading-relaxed hover:bg-slate-900/40 px-1 py-0.5 rounded transition-colors font-mono text-xs">
       {/* Timestamp */}
       {timestamp && (
-        <span className="text-latte-600/80 font-mono text-[11px] select-none">
+        <span className="text-earth-600/80 font-mono text-[11px] select-none">
           [{new Date(timestamp).toLocaleTimeString()}]
         </span>
       )}

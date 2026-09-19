@@ -20,16 +20,16 @@ export default function StageDetailPanel({
   ] as const;
 
   return (
-    <div className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 overflow-hidden shadow-sm">
-      <div className="flex flex-wrap items-center gap-1 border-b border-latte-300 bg-latte-50 p-2">
+    <div className="rounded-2xl border border-earth-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 overflow-hidden shadow-sm">
+      <div className="flex flex-wrap items-center gap-1 border-b border-earth-300 bg-earth-50 p-2">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             onClick={() => { setActiveTab(tab.id); }}
-            className={`px-3 py-1.5 text-xs font-medium rounded-2xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-latte-400 ${
+            className={`px-3 py-1.5 text-xs font-medium rounded-2xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-earth-400 ${
               activeTab === tab.id
-                ? "bg-white/60 backdrop-blur-md ring-1 ring-white/50 text-latte-800 shadow-sm border border-latte-300/50"
-                : "text-latte-700 hover:bg-latte-100 hover:text-latte-950"
+                ? "bg-white/60 backdrop-blur-md ring-1 ring-white/50 text-earth-800 shadow-sm border border-earth-300/50"
+                : "text-earth-700 hover:bg-earth-100 hover:text-earth-950"
             }`}
           >
             {tab.label}
@@ -73,7 +73,7 @@ function StageLogsTab({ runId, stageName }: { runId: string; stageName: string }
 
   if (loading) {
     return (
-      <div className="rounded-2xl border border-latte-300 bg-latte-50 p-4 font-mono text-xs text-latte-600">
+      <div className="rounded-2xl border border-earth-300 bg-earth-50 p-4 font-mono text-xs text-earth-600">
         Loading logs…
       </div>
     );
@@ -85,7 +85,7 @@ function StageLogsTab({ runId, stageName }: { runId: string; stageName: string }
 function StageMetricsTab({ stage }: { stage: StageView }) {
   const m = stage.metrics;
   if (!m) {
-    return <div className="text-sm text-latte-600">No metrics available.</div>;
+    return <div className="text-sm text-earth-600">No metrics available.</div>;
   }
 
   let durationSec = 60;
@@ -109,21 +109,21 @@ function StageMetricsTab({ stage }: { stage: StageView }) {
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-latte-600">CPU Time</p>
-          <p className="mt-1.5 text-lg font-medium text-latte-700 font-mono">{cpuSec}</p>
+        <div className="rounded-2xl border border-earth-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-4 shadow-sm">
+          <p className="text-xs font-semibold uppercase tracking-wider text-earth-600">CPU Time</p>
+          <p className="mt-1.5 text-lg font-medium text-earth-700 font-mono">{cpuSec}</p>
         </div>
-        <div className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-latte-600">CPU Avg</p>
-          <p className="mt-1.5 text-lg font-medium text-latte-700 font-mono">{cpuAvg}</p>
+        <div className="rounded-2xl border border-earth-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-4 shadow-sm">
+          <p className="text-xs font-semibold uppercase tracking-wider text-earth-600">CPU Avg</p>
+          <p className="mt-1.5 text-lg font-medium text-earth-700 font-mono">{cpuAvg}</p>
         </div>
-        <div className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-latte-600">Mem Max</p>
-          <p className="mt-1.5 text-lg font-medium text-latte-700 font-mono">{memMax}</p>
+        <div className="rounded-2xl border border-earth-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-4 shadow-sm">
+          <p className="text-xs font-semibold uppercase tracking-wider text-earth-600">Mem Max</p>
+          <p className="mt-1.5 text-lg font-medium text-earth-700 font-mono">{memMax}</p>
         </div>
-        <div className="rounded-2xl border border-latte-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-4 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-latte-600">Duration</p>
-          <p className="mt-1.5 text-lg font-medium text-latte-700 font-mono">{stage.durationLabel}</p>
+        <div className="rounded-2xl border border-earth-300 bg-white/60 backdrop-blur-md ring-1 ring-white/50 p-4 shadow-sm">
+          <p className="text-xs font-semibold uppercase tracking-wider text-earth-600">Duration</p>
+          <p className="mt-1.5 text-lg font-medium text-earth-700 font-mono">{stage.durationLabel}</p>
         </div>
       </div>
     </div>

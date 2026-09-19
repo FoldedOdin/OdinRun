@@ -31,5 +31,6 @@ export interface RunView {
   commitSha: string;
   triggeredBy: string;
   status: RunStatus;
+  claimedBy?: string | null;
   stages: StageView[];
 }
