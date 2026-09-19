@@ -11,13 +11,7 @@ PipelineOS Phase 1 is a **single-tenant**, self-hosted control plane:
 
 ## Docker Compose layout
 
-`deploy/docker-compose.yml` lives under `deploy/`, but **build contexts and bind mounts** refer to directories at the **repository root** (`./api`, `./runner`, `./frontend`). The root `Makefile` therefore invokes:
-
-```bash
-docker compose -f deploy/docker-compose.yml --project-directory . …
-```
-
-This matches Docker’s rule that relative `build` and `volumes` paths are resolved from the compose file’s directory unless you override the project directory as above.
+`docker-compose.yml` lives at the **repository root**, so `build` and `volumes` paths resolve naturally without needing `--project-directory .`. For advanced deployments with MongoDB, Redis, and Jaeger, there is a `deploy/docker-compose.advanced.yml` file.
 
 ## Process queue
 

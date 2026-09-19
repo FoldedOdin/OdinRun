@@ -72,7 +72,7 @@ For local development, expose the API with a tunnel and use that tunnel URL as t
 Restart the stack after editing `deploy/.env`:
 
 ```bash
-docker compose -f deploy/docker-compose.yml --project-directory . up --build
+./pipelineos restart
 ```
 
 Trigger a push. The runner should claim the run, the API should fetch `.pipelineos.yml` at the commit SHA, and subsequent runs at the same SHA should use the cached YAML stored in MongoDB.

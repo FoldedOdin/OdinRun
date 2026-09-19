@@ -1,28 +1,24 @@
 # PipelineOS
 
-**Self-hosted CI/CD that understands your pipelines, not just runs them.**
+**Self-hosted, container-native CI/CD that understands your pipelines, not just runs them.**
 
-PipelineOS executes Docker-backed stages triggered by GitHub webhooks, then goes further:
-it scores each stage for flakiness, diagnoses failures with AI, and lets you define
-remediation rules that fire automatically. All observable through a live React dashboard.
+PipelineOS executes Docker-backed stages triggered by GitHub webhooks or polling triggers, then goes further:
+it streams real-time CPU & memory telemetry, diagnoses failures with AI (Ollama / OpenAI), and lets you define auto-remediation rules. All observable through a modern React dashboard.
 No cloud lock-in. No per-seat pricing. Runs entirely on your infrastructure.
-
-> ⚠️ **Status: Early development.** Core runner, webhooks, and dashboard are functional.
-> Flakiness scoring, AI diagnosis, and cost tracking are in active development.
-> Not recommended for production use yet.
 
 ---
 
-## What it does
+## What makes PipelineOS different?
 
-| Capability | How |
+| Capability | Feature & How It Works |
 |---|---|
-| **Run pipelines** | GitHub push/PR → HMAC-verified webhook → Docker stage execution |
-| **Watch live** | WebSocket log streaming to the dashboard as stages run |
-| **Score flakiness** | Rolling window algorithm per stage — flags unreliable stages automatically |
-| **Diagnose failures** | AI-generated root cause cards (OpenAI or local Ollama) on every failure |
-| **Auto-remediate** | Rules engine: define "if stage X fails with pattern Y, do Z" |
-| **Track cost** | Per-stage CPU/memory sampling with configurable pricing |
+| **Zero-Config Setup** | Launches in seconds with SQLite and in-memory queues, guided by an interactive Web Setup Wizard. |
+| **Real-time Telemetry** | Live streaming CPU & Memory utilization metrics directly from the Docker Engine API per stage. |
+| **AI Failure Diagnosis** | Instant AI-generated root cause analysis using local **Ollama** models or **OpenAI**. |
+| **Auto-Remediation** | Define intelligent rules: *"If stage X fails with log pattern Y, execute remediation rule Z automatically."* |
+| **GitHub Webhooks & Polling** | HMAC-verified webhook handler + background commit polling worker for push & PR triggers. |
+| **Multi-Repo Management** | Group and isolate pipeline runs across multiple repositories with persistent workspace configurations. |
+| **Resilient Runner Fleet** | Atomic run scheduling, automatic 60s claim lease expirations, and self-healing worker loops. |
 
 ---
 
@@ -30,54 +26,49 @@ No cloud lock-in. No per-seat pricing. Runs entirely on your infrastructure.
 
 **Prerequisites:** Docker Desktop (Compose v2), Node.js 20+
 
+### Option 1: Setup Wizard (Recommended)
+
+Get started in under 60 seconds without manually editing database or environment configurations:
+
 ```bash
-# 1. Clone and configure
-git clone https://github.com/yourname/pipeline-os.git
-cd pipeline-os
+# 1. Clone the repository
+git clone https://github.com/FoldedOdin/PipelineOS.git
+cd PipelineOS
+
+# 2. Copy default environment settings
 cp deploy/.env.example deploy/.env
-cp .env.example .env
+
+# 3. Start PipelineOS
+./pipelineos start
 ```
 
-Open `deploy/.env` and set these three values — everything else has safe defaults:
+Open **[http://localhost:3000](http://localhost:3000)** to launch the Setup Wizard. It will guide you through repository onboarding, GitHub PAT setup, and automatic pipeline triggering.
+
+### Option 2: Advanced Mode (Production with MongoDB & Redis)
+
+For production scale and high availability:
 
 ```bash
-GITHUB_WEBHOOK_SECRET=your_webhook_secret   # Must match your GitHub webhook config
-INTERNAL_API_KEY=any_long_random_string     # Runner ↔ API auth
-JWT_SECRET=any_long_random_string           # Reserved for future dashboard auth
+./pipelineos advanced
 ```
 
-You can keep the defaults for:
-
-```bash
-REDIS_URL=redis://redis:6379   # BullMQ queue backend (required service, default URL is fine in Compose)
-RUNNER_ID=runner-1             # Identity used for run claim leases
-```
-
-```bash
-# 2. Start everything
-make dev
-
-# No make? Use Compose directly:
-docker compose -f deploy/docker-compose.yml up --build
-```
-
-```bash
-# 3. Verify it's running
-curl http://localhost:3001/health
-```
-
-Dashboard → [http://localhost:3000](http://localhost:3000)
+| Service | Port | Description |
+|---|---|---|
+| `api` | 3001 | REST API, WebSockets, Webhook intake & Fleet Scheduler |
+| `runner` | — | Polls API, prepares workspaces, executes Docker containers |
+| `frontend` | 3000 | Real-time React telemetry dashboard |
+| `mongo` | 27017 | Primary document store (Advanced Mode) |
+| `redis` | 6379 | Distributed event queue (Advanced Mode) |
+| `jaeger` | 16686 / 4318 | Distributed tracing (Advanced Mode) |
 
 ---
 
-## Connect your first repo
+## Connect your repository
 
-### Step 1 — Add a pipeline definition
-
-Create `.pipelineos.yml` in your repo root:
+### Step 1 — Add `.pipelineos.yml` to your repo root
 
 ```yaml
-name: "My Pipeline"
+name: "CI Build & Test"
 on:
   - push
   - pull_request
@@ -92,163 +83,49 @@ stages:
     run: npm test
     depends_on:
       - install
-
-  - name: build
-    image: node:20-alpine
-    run: npm run build
-    depends_on:
-      - test
 ```
 
 Full schema reference → [`docs/pipeline-schema.md`](docs/pipeline-schema.md)
 
-### Step 2 — Configure a GitHub webhook
+### Step 2 — Configure GitHub Integration
 
-In your GitHub repo: **Settings → Webhooks → Add webhook**
-
-| Field | Value |
-|---|---|
-| Payload URL | `https://your-server:3001/api/webhooks/github` |
-| Content type | `application/json` |
-| Secret | Same value as `GITHUB_WEBHOOK_SECRET` in your `.env` |
-| Events | `Push` and `Pull requests` |
-
-Running locally? Expose port 3001 with [ngrok](https://ngrok.com): `ngrok http 3001`
-
-### Step 3 — Push and watch
-
-Push a commit. Open [http://localhost:3000/runs](http://localhost:3000/runs).
-Your pipeline should appear within a few seconds.
-
----
-
-## Services
-
-| Service | Port | Role |
-|---|---|---|
-| `api` | 3001 | REST API + WebSocket log streaming |
-| `runner` | — | Polls API, executes Docker stages |
-| `frontend` | 3000 | React dashboard |
-| `mongo` | 27017 | Primary data store |
-
----
-
-## API reference
-
-### Public
-GET  /health
-GET  /api/runs
-GET  /api/runs/:id
-POST /api/runs/:id/replay
-GET  /api/runs/:id/stages/:stageName/logs
-GET  /api/runs/:id/stages/:stageName/diagnosis
-
-### Analytics
-GET  /api/analytics/flakiness?pipelineId=owner/repo
-GET  /api/analytics/flakiness-heatmap?pipelineId=owner/repo&days=7
-GET  /api/analytics/failure-trends?days=14
-GET  /api/analytics/stage-costs?pipelineId=owner/repo&days=14&limit=10
-
-### Webhook ingress
-POST /api/webhooks/github
-Headers: x-hub-signature-256, x-github-event, x-github-delivery
-Returns: 202 { runId } on accepted, 200 { ignored: true } on unsupported events
+- **GitHub Webhook**: Point to `http://your-server:3001/api/webhooks/github` (Content type: `application/json`).
+- **GitHub PAT / App**: Provide a Personal Access Token or App key in **Settings** to enable private repository cloning and automatic commit polling.
 
 ---
 
 ## Configuration
 
-All configuration is via environment variables. See [`deploy/.env.example`](deploy/.env.example)
-for the full list with descriptions.
+All configuration is managed via environment variables (see [`deploy/.env.example`](deploy/.env.example)) or the in-app **Settings** panel.
 
-**Required to start:**
-
-| Variable | Description |
-|---|---|
-| `GITHUB_WEBHOOK_SECRET` | HMAC secret — must match GitHub webhook config |
-| `INTERNAL_API_KEY` | Shared secret between runner and API |
-| `JWT_SECRET` | Secret for future dashboard auth |
-| `MONGODB_URI` | Set automatically in Docker Compose |
-| `ALLOWED_ORIGINS` | Comma-separated browser origins allowed to call the API |
-
-**Optional — AI failure diagnosis:**
-
-| Variable | Default | Description |
+| Setting / Variable | Default | Description |
 |---|---|---|
-| `OPENAI_API_KEY` | — | Enables OpenAI-powered diagnosis cards |
-| `OPENAI_DIAGNOSIS_MODEL` | `gpt-4o-mini` | Model override |
-| `OPENAI_DIAGNOSIS_URL` | OpenAI default | Endpoint override (for Azure OpenAI etc.) |
-
-No OpenAI key? PipelineOS still runs — diagnosis cards just won't appear.
-Local model support via Ollama is on the roadmap.
-
-**Optional — cost estimation (runner):**
-
-| Variable | Default | Description |
-|---|---|---|
-| `COST_CPU_USD_PER_CPU_SECOND` | `0` | CPU cost rate |
-| `COST_MEM_USD_PER_GB_SECOND` | `0` | Memory cost rate |
-| `MAX_CONCURRENT_RUNS` | `3` | Max parallel pipeline runs |
-| `MAX_STAGE_LOG_BYTES` | `1048576` | Log size cap per stage (1MB) |
+| `GITHUB_WEBHOOK_SECRET` | — | HMAC secret matching GitHub webhook configuration |
+| `INTERNAL_API_KEY` | — | Shared auth key between API and Runner fleet |
+| `LLM_PROVIDER` | `ollama` | Choice of AI provider (`ollama` or `openai`) |
+| `OLLAMA_BASE_URL` | `http://localhost:11434` | Endpoint for local Ollama AI model service |
+| `OLLAMA_MODEL` | `llama3` | Ollama model name for AI failure diagnoses |
+| `OPENAI_API_KEY` | — | API key for OpenAI diagnosis provider |
 
 ---
 
-## Makefile targets
+## CLI Reference
 
 ```bash
-make dev            # Build and start all services
-make dev-detached   # Same, in the background
-make down           # Stop all services
-make test           # Run API + runner unit tests
-make lint           # ESLint across all packages
-make seed           # Seed test data into MongoDB
-make build          # Build Docker images only
-make logs           # Tail Compose logs
-make clean          # Stop and remove volumes
+./pipelineos start      # Start PipelineOS (Simple Mode: SQLite + InMemory)
+./pipelineos advanced   # Start PipelineOS (Advanced Mode: Mongo + Redis + Jaeger)
+./pipelineos stop       # Stop all running containers
+./pipelineos logs       # Tail Compose logs across all services
+./pipelineos doctor     # Run diagnostic health checks
 ```
 
 ---
 
-## Troubleshooting
+## Documentation & Help
 
-**Webhook returns `401 invalid_signature`**
-The `GITHUB_WEBHOOK_SECRET` in your `.env` doesn't match GitHub's webhook secret.
-They must be identical — check for trailing whitespace or newline characters in your env file.
-
-**Runner returns `401 invalid_internal_api_key`**
-The `INTERNAL_API_KEY` in `deploy/.env` must be the same value in both the `api` and `runner`
-service environments. If you edited the env file after starting, restart the stack.
-
-**Runner can't access Docker**
-Confirm the Docker socket is mounted: `DOCKER_SOCKET=/var/run/docker.sock`.
-On Linux, the runner container user may need to be in the `docker` group.
-
-**No runs appearing after a push**
-Check that GitHub can reach your webhook URL — look in GitHub's webhook delivery log
-(Settings → Webhooks → Recent Deliveries). If running locally, confirm your ngrok tunnel
-is active and points to port 3001.
-
-**Runs stuck in `running` state**
-The runner may have crashed mid-execution. Restart the stack — the API will automatically
-requeue any runs that have been `running` for more than 15 minutes.
-
----
-
-## Documentation
-
-- [Pipeline YAML schema](docs/pipeline-schema.md)
-- [Architecture overview](docs/architecture.md)
-- [GitHub App setup](docs/github-app-setup.md) *(for fetching YAML at specific commit SHAs)*
-- [Product hardening roadmap](docs/product-hardening-roadmap.md)
-
----
-
-## Contributing
-
-Contributions are welcome. Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) before
-opening a PR — it covers branch naming, local dev setup, and the test requirements.
-
-Found a security issue? See [`SECURITY.md`](SECURITY.md) for responsible disclosure.
+- [Pipeline YAML Schema](docs/pipeline-schema.md)
+- [Architecture Overview](docs/architecture.md)
+- [GitHub Integration & Setup Guide](docs/github-app-setup.md)
 
 ---
 

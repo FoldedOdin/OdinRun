@@ -1,0 +1,85 @@
+#!/bin/bash
+set -e
+
+COMMAND=$1
+shift
+
+function show_help {
+  echo "PipelineOS Command Line"
+  echo ""
+  echo "Usage: ./pipelineos <command>"
+  echo ""
+  echo "Commands:"
+  echo "  start      Start PipelineOS (docker compose up -d)"
+  echo "  stop       Stop PipelineOS (docker compose down)"
+  echo "  restart    Restart PipelineOS"
+  echo "  status     Show running containers"
+  echo "  logs       Tail container logs"
+  echo "  doctor     Run self-diagnostics"
+  echo "  update     Update and rebuild containers"
+  echo "  advanced   Use the advanced docker-compose.advanced.yml"
+}
+
+function check_pos {
+  if ! command -v pos &> /dev/null; then
+    echo "Notice: 'pos' CLI not found globally. To install it:"
+    echo "cd cli && npm install -g ."
+  fi
+}
+
+case "$COMMAND" in
+  start)
+    echo "Starting PipelineOS..."
+    # Check for backward compatibility with advanced stack
+    if [ -f "./deploy/.env" ] && grep -q -E 'MONGO_URL=|REDIS_URL=' "./deploy/.env"; then
+      echo "Detected advanced configuration in .env. Running Advanced Stack for backward compatibility."
+      docker compose --project-directory . -f deploy/docker-compose.advanced.yml up --build -d "$@"
+    else
+      docker compose up --build -d "$@"
+    fi
+    echo "PipelineOS is running. Open http://localhost:3000"
+    ;;
+  stop)
+    echo "Stopping PipelineOS..."
+    docker compose down "$@"
+    ;;
+  restart)
+    echo "Restarting PipelineOS..."
+    docker compose down
+    docker compose up --build -d "$@"
+    echo "PipelineOS is running. Open http://localhost:3000"
+    ;;
+  status)
+    docker compose ps "$@"
+    ;;
+  logs)
+    docker compose logs -f "$@"
+    ;;
+  doctor)
+    echo "Running self-diagnostics..."
+    # Ideally pos doctor, but if pos isn't installed, just check docker for now.
+    if command -v pos &> /dev/null; then
+      pos doctor
+    else
+      echo "Docker Compose status:"
+      docker compose ps
+      check_pos
+    fi
+    ;;
+  update)
+    echo "Pulling latest changes and rebuilding..."
+    git pull || true
+    docker compose build --no-cache "$@"
+    docker compose up -d "$@"
+    echo "PipelineOS updated successfully."
+    ;;
+  advanced)
+    echo "Running Advanced Stack (with MongoDB, Redis, Jaeger)..."
+    docker compose --project-directory . -f deploy/docker-compose.advanced.yml up --build -d "$@"
+    echo "Advanced PipelineOS is running. Open http://localhost:3000"
+    ;;
+  *)
+    show_help
+    exit 1
+    ;;
+esac

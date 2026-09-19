@@ -14,7 +14,7 @@ Thanks for helping improve PipelineOS.
 ```bash
 cp deploy/.env.example deploy/.env
 cp .env.example .env
-docker compose -f deploy/docker-compose.yml up --build
+./pipelineos start
 ```
 
 Then open:
