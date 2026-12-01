@@ -1,80 +1,423 @@
 #!/bin/bash
 set -e
 
-COMMAND=$1
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+STATE_DIR="$SCRIPT_DIR/.odinrun"
+COMMAND=${1:-help}
 shift || true
 
-function show_help {
-  echo "OdinRun Command Line"
-  echo ""
-  echo "Usage: ./odinrun <command>"
-  echo ""
-  echo "Commands:"
-  echo "  start      Start OdinRun (docker compose up -d)"
-  echo "  stop       Stop OdinRun (docker compose down)"
-  echo "  restart    Restart OdinRun"
-  echo "  status     Show running containers"
-  echo "  logs       Tail container logs"
-  echo "  doctor     Run self-diagnostics"
-  echo "  update     Update and rebuild containers"
-  echo "  advanced   Use the advanced docker-compose.advanced.yml"
+function run_cli {
+  if command -v pos &> /dev/null; then
+    exec pos "$@"
+  fi
+
+  local cli_entry="$SCRIPT_DIR/cli/dist/index.js"
+  if [ ! -f "$cli_entry" ]; then
+    echo "Building OdinRun CLI..."
+    (cd "$SCRIPT_DIR/cli" && npm run build)
+  fi
+  exec node "$cli_entry" "$@"
 }
 
-function check_pos {
-  if ! command -v pos &> /dev/null; then
-    echo "Notice: 'pos' CLI not found globally. To install it:"
-    echo "cd cli && npm install -g ."
+function ensure_env_file {
+  if [ ! -f "$SCRIPT_DIR/deploy/.env" ] && [ -f "$SCRIPT_DIR/deploy/.env.example" ]; then
+    echo "Creating deploy/.env from deploy/.env.example..."
+    cp "$SCRIPT_DIR/deploy/.env.example" "$SCRIPT_DIR/deploy/.env"
   fi
+}
+
+function detect_container_socket {
+  if [ -n "${DOCKER_SOCKET:-}" ] && [ -S "$DOCKER_SOCKET" ]; then
+    echo "$DOCKER_SOCKET"
+    return 0
+  fi
+  local uid
+  uid=$(id -u)
+  for sock in "/var/run/docker.sock" "/run/user/$uid/podman/podman.sock" "/run/podman/podman.sock"; do
+    if [ -S "$sock" ]; then
+      echo "$sock"
+      return 0
+    fi
+  done
+  return 1
+}
+
+COMPOSE_CMD=()
+function detect_compose {
+  COMPOSE_CMD=()
+  if command -v docker &> /dev/null && docker compose version &> /dev/null; then
+    COMPOSE_CMD=(docker compose)
+  elif command -v docker-compose &> /dev/null; then
+    COMPOSE_CMD=(docker-compose)
+  elif command -v podman-compose &> /dev/null; then
+    COMPOSE_CMD=(podman-compose)
+  elif command -v podman &> /dev/null && podman compose version &> /dev/null; then
+    COMPOSE_CMD=(podman compose)
+  fi
+}
+
+function record_mode {
+  mkdir -p "$STATE_DIR"
+  echo "$1" > "$STATE_DIR/mode"
+}
+
+function get_active_mode {
+  if [ -f "$STATE_DIR/mode" ]; then
+    cat "$STATE_DIR/mode"
+    return 0
+  fi
+  detect_compose
+  if [ ${#COMPOSE_CMD[@]} -gt 0 ]; then
+    echo "compose"
+  elif command -v podman &> /dev/null; then
+    echo "podman"
+  else
+    echo "local"
+  fi
+}
+
+function podman_start {
+  ensure_env_file
+  local env_args=()
+  if [ -f "$SCRIPT_DIR/deploy/.env" ]; then
+    env_args=(--env-file "$SCRIPT_DIR/deploy/.env")
+  fi
+
+  podman network exists odinrun-net 2>/dev/null || podman network create odinrun-net >/dev/null
+  podman volume exists odinrun_pipeline_data 2>/dev/null || podman volume create odinrun_pipeline_data >/dev/null
+
+  echo "Building API and Runner images with Podman..."
+  podman build -t odinrun-api:latest -f "$SCRIPT_DIR/api/Dockerfile" "$SCRIPT_DIR"
+  podman build -t odinrun-runner:latest -f "$SCRIPT_DIR/runner/Dockerfile" "$SCRIPT_DIR"
+
+  podman rm -f odinrun-api odinrun-runner 2>/dev/null || true
+
+  echo "Starting odinrun-api..."
+  podman run -d \
+    --name odinrun-api \
+    --restart unless-stopped \
+    --network odinrun-net \
+    --network-alias api \
+    -p 3001:3001 \
+    "${env_args[@]}" \
+    -e DATA_DIR=/data \
+    -v "$SCRIPT_DIR/api:/app:z" \
+    -v /app/node_modules \
+    -v odinrun_pipeline_data:/data \
+    odinrun-api:latest >/dev/null
+
+  local sock_args=()
+  local sock=""
+  if sock=$(detect_container_socket); then
+    sock_args=(-v "$sock:/var/run/docker.sock" -e DOCKER_SOCKET=/var/run/docker.sock)
+  else
+    echo "Warning: No Docker/Podman socket found. Enable rootless Podman socket with:"
+    echo "  systemctl --user enable --now podman.socket"
+  fi
+
+  mkdir -p /tmp/pipelineos-workspaces
+  echo "Starting odinrun-runner..."
+  podman run -d \
+    --name odinrun-runner \
+    --restart unless-stopped \
+    --network odinrun-net \
+    --security-opt label=disable \
+    "${env_args[@]}" \
+    -e API_URL=http://api:3001 \
+    "${sock_args[@]}" \
+    -v /tmp/pipelineos-workspaces:/tmp/pipelineos-workspaces:z \
+    -v "$SCRIPT_DIR/runner:/app:z" \
+    -v /app/node_modules \
+    odinrun-runner:latest >/dev/null
+
+  record_mode "podman"
+}
+
+function podman_stop {
+  podman rm -f odinrun-runner odinrun-api 2>/dev/null || true
+}
+
+function podman_status {
+  podman ps -a --filter "name=odinrun-"
+}
+
+function podman_logs {
+  local target=${1:-odinrun-api}
+  podman logs -f "$target"
+}
+
+function local_start {
+  ensure_env_file
+  mkdir -p "$STATE_DIR" "$SCRIPT_DIR/data" /tmp/pipelineos-workspaces
+
+  if [ -f "$STATE_DIR/api.pid" ] && kill -0 "$(cat "$STATE_DIR/api.pid")" 2>/dev/null; then
+    echo "Local API already running (PID $(cat "$STATE_DIR/api.pid"))."
+  else
+    local tsx_api="$SCRIPT_DIR/api/node_modules/.bin/tsx"
+    if [ ! -x "$tsx_api" ]; then
+      echo "Error: api dependencies not installed. Run 'cd api && npm install' first."
+      exit 1
+    fi
+
+    echo "Starting local API on http://localhost:3001..."
+    (
+      cd "$SCRIPT_DIR/api"
+      if [ -f "$SCRIPT_DIR/deploy/.env" ]; then
+        set -a
+        # shellcheck disable=SC1091
+        source "$SCRIPT_DIR/deploy/.env"
+        set +a
+      fi
+      export DATA_DIR="$SCRIPT_DIR/data"
+      export PORT="${PORT:-3001}"
+      nohup "$tsx_api" src/index.ts > "$STATE_DIR/api.log" 2>&1 &
+      echo $! > "$STATE_DIR/api.pid"
+    )
+    sleep 1
+    if ! kill -0 "$(cat "$STATE_DIR/api.pid")" 2>/dev/null; then
+      echo "Local API failed to stay running. Last log lines:"
+      tail -n 20 "$STATE_DIR/api.log" || true
+      if grep -q "NODE_MODULE_VERSION" "$STATE_DIR/api.log" 2>/dev/null; then
+        echo ""
+        echo "Hint: better-sqlite3 was compiled for a different Node version than $(node -v)."
+        echo "Run 'cd api && npm rebuild better-sqlite3' (requires g++ & node headers), or use Podman/Docker container mode."
+      fi
+      rm -f "$STATE_DIR/api.pid"
+      exit 1
+    fi
+  fi
+
+  if [ -f "$STATE_DIR/runner.pid" ] && kill -0 "$(cat "$STATE_DIR/runner.pid")" 2>/dev/null; then
+    echo "Local Runner already running (PID $(cat "$STATE_DIR/runner.pid"))."
+  else
+    local tsx_runner="$SCRIPT_DIR/runner/node_modules/.bin/tsx"
+    if [ ! -x "$tsx_runner" ]; then
+      echo "Error: runner dependencies not installed. Run 'cd runner && npm install' first."
+      exit 1
+    fi
+
+    echo "Starting local Runner..."
+    (
+      cd "$SCRIPT_DIR/runner"
+      if [ -f "$SCRIPT_DIR/deploy/.env" ]; then
+        set -a
+        # shellcheck disable=SC1091
+        source "$SCRIPT_DIR/deploy/.env"
+        set +a
+      fi
+      export API_URL="http://localhost:${PORT:-3001}"
+      local sock=""
+      if sock=$(detect_container_socket); then
+        export DOCKER_SOCKET="$sock"
+      fi
+      nohup "$tsx_runner" src/index.ts > "$STATE_DIR/runner.log" 2>&1 &
+      echo $! > "$STATE_DIR/runner.pid"
+    )
+  fi
+
+  record_mode "local"
+}
+
+function local_stop {
+  for svc in runner api; do
+    local pid_file="$STATE_DIR/$svc.pid"
+    if [ -f "$pid_file" ]; then
+      local pid
+      pid=$(cat "$pid_file")
+      if kill -0 "$pid" 2>/dev/null; then
+        kill "$pid" 2>/dev/null || true
+      fi
+      rm -f "$pid_file"
+    fi
+  done
+}
+
+function local_status {
+  for svc in api runner; do
+    local pid_file="$STATE_DIR/$svc.pid"
+    if [ -f "$pid_file" ] && kill -0 "$(cat "$pid_file")" 2>/dev/null; then
+      echo "$svc: running (PID $(cat "$pid_file"))"
+    else
+      echo "$svc: stopped"
+    fi
+  done
+}
+
+function local_logs {
+  local target=${1:-api}
+  tail -f "$STATE_DIR/${target}.log" "$STATE_DIR/runner.log" 2>/dev/null || tail -f "$STATE_DIR/${target}.log"
+}
+
+function show_help {
+  echo "OdinRun Command Line (Headless CLI Mode)"
+  echo ""
+  echo "Usage: ./odinrun <command> [options]"
+  echo ""
+  echo "Stack Commands:"
+  echo "  start [--local]  Start OdinRun headless stack (auto-detects Docker/Podman Compose, Podman, or --local)"
+  echo "  advanced         Start Advanced Stack (MongoDB, Redis, Jaeger, api, runner)"
+  echo "  stop             Stop OdinRun services"
+  echo "  restart          Restart OdinRun services"
+  echo "  status           Show running services"
+  echo "  logs             Tail service logs"
+  echo "  doctor           Run system health diagnostics"
+  echo "  update           Update and rebuild containers + CLI"
+  echo ""
+  echo "CLI Operation Commands (also available via 'pos <command>'):"
+  echo "  init       Initialize CLI API URL and credentials"
+  echo "  setup      Inspect setup status or initialize a repository"
+  echo "  pipelines  Manage connected repositories, triggers, and pipeline secrets"
+  echo "  runs       List, inspect, replay, and stream logs for pipeline runs"
+  echo "  rules      Manage auto-remediation rules"
+  echo "  runners    Manage execution runners"
+  echo "  secrets    Manage global secrets"
+  echo "  settings   View and update system settings (e.g. GitHub PAT)"
+  echo "  analytics  View flakiness scores, heatmaps, failure trends, and stage costs"
+  echo "  artifacts  Download run artifacts"
+  echo "  diagnose   Diagnose a failed stage with AI or heuristics"
+  echo "  history    View AI remediation history"
+  echo "  cli        Pass any arguments directly to the OdinRun CLI (pos)"
 }
 
 case "$COMMAND" in
   start)
-    echo "Starting OdinRun..."
-    if [ -f "./deploy/.env" ] && grep -q -E 'MONGO_URL=|REDIS_URL=' "./deploy/.env"; then
-      echo "Detected advanced configuration in .env. Running Advanced Stack."
-      docker compose --project-directory . -f deploy/docker-compose.advanced.yml up --build -d "$@"
-    else
-      docker compose up --build -d "$@"
+    if [ "${1:-}" = "--local" ]; then
+      shift
+      local_start
+      echo "OdinRun local headless stack is running (API: http://localhost:3001)."
+      echo "Run './odinrun doctor' or './odinrun cli --help' (or 'pos --help') to operate."
+      exit 0
     fi
-    echo "OdinRun is running. Open http://localhost:3000"
+
+    echo "Starting OdinRun headless stack..."
+    ensure_env_file
+    detect_compose
+    if [ ${#COMPOSE_CMD[@]} -gt 0 ]; then
+      if [ -f "$SCRIPT_DIR/deploy/.env" ] && grep -q -E '^(MONGODB_URI|MONGO_URL|REDIS_URL)=' "$SCRIPT_DIR/deploy/.env"; then
+        echo "Detected advanced configuration in .env. Running Advanced Stack via ${COMPOSE_CMD[*]}."
+        "${COMPOSE_CMD[@]}" --project-directory "$SCRIPT_DIR" -f "$SCRIPT_DIR/deploy/docker-compose.advanced.yml" up --build -d "$@"
+      else
+        "${COMPOSE_CMD[@]}" up --build -d "$@"
+      fi
+      record_mode "compose"
+    elif command -v podman &> /dev/null; then
+      echo "No compose binary found; using Podman directly."
+      podman_start
+    else
+      echo "No Docker or Podman found; falling back to local Node.js mode."
+      local_start
+    fi
+    echo "OdinRun headless stack is running (API: http://localhost:3001)."
+    echo "Run './odinrun doctor' or './odinrun cli --help' (or 'pos --help') to operate."
     ;;
   stop)
     echo "Stopping OdinRun..."
-    docker compose down "$@"
+    mode=$(get_active_mode)
+    if [ "$mode" = "local" ]; then
+      local_stop
+    elif [ "$mode" = "podman" ]; then
+      podman_stop
+    else
+      detect_compose
+      if [ ${#COMPOSE_CMD[@]} -gt 0 ]; then
+        "${COMPOSE_CMD[@]}" down "$@"
+      fi
+    fi
     ;;
   restart)
     echo "Restarting OdinRun..."
-    docker compose down
-    docker compose up --build -d "$@"
-    echo "OdinRun is running. Open http://localhost:3000"
+    "$0" stop
+    "$0" start "$@"
     ;;
   status)
-    docker compose ps "$@"
+    mode=$(get_active_mode)
+    if [ "$mode" = "local" ]; then
+      local_status
+    elif [ "$mode" = "podman" ]; then
+      podman_status
+    else
+      detect_compose
+      if [ ${#COMPOSE_CMD[@]} -gt 0 ]; then
+        "${COMPOSE_CMD[@]}" ps "$@"
+      else
+        echo "No active Compose runtime detected."
+      fi
+    fi
     ;;
   logs)
-    docker compose logs -f "$@"
+    mode=$(get_active_mode)
+    if [ "$mode" = "local" ]; then
+      local_logs "$@"
+    elif [ "$mode" = "podman" ]; then
+      podman_logs "$@"
+    else
+      detect_compose
+      if [ ${#COMPOSE_CMD[@]} -gt 0 ]; then
+        "${COMPOSE_CMD[@]}" logs -f "$@"
+      else
+        echo "No active Compose runtime detected."
+        exit 1
+      fi
+    fi
     ;;
   doctor)
     echo "Running self-diagnostics..."
-    if command -v pos &> /dev/null; then
-      pos doctor
+    if command -v podman &> /dev/null && ! command -v docker &> /dev/null; then
+      echo "Runtime: Podman ($(podman --version 2>/dev/null || echo 'installed'))"
+    elif command -v docker &> /dev/null; then
+      echo "Runtime: Docker ($(docker --version 2>/dev/null || echo 'installed'))"
     else
-      echo "Docker Compose status:"
-      docker compose ps
-      check_pos
+      echo "Runtime: Local Node.js ($(node -v))"
+    fi
+    if sock=$(detect_container_socket 2>/dev/null); then
+      echo "Container socket: $sock"
+    else
+      echo "Container socket: none detected (run 'systemctl --user enable --now podman.socket' for Podman)"
+    fi
+    echo ""
+    if command -v pos &> /dev/null; then
+      pos doctor "$@"
+    else
+      cli_entry="$SCRIPT_DIR/cli/dist/index.js"
+      if [ ! -f "$cli_entry" ]; then
+        (cd "$SCRIPT_DIR/cli" && npm run build)
+      fi
+      node "$cli_entry" doctor "$@"
     fi
     ;;
   update)
     echo "Pulling latest changes and rebuilding..."
     git pull || true
-    docker compose build --no-cache "$@"
-    docker compose up -d "$@"
+    detect_compose
+    if [ ${#COMPOSE_CMD[@]} -gt 0 ]; then
+      "${COMPOSE_CMD[@]}" build --no-cache "$@"
+      "${COMPOSE_CMD[@]}" up -d "$@"
+    elif command -v podman &> /dev/null; then
+      podman_start
+    fi
+    (cd "$SCRIPT_DIR/cli" && npm run build) || true
     echo "OdinRun updated successfully."
     ;;
   advanced)
     echo "Running Advanced Stack (with MongoDB, Redis, Jaeger)..."
-    docker compose --project-directory . -f deploy/docker-compose.advanced.yml up --build -d "$@"
-    echo "Advanced OdinRun is running. Open http://localhost:3000"
+    ensure_env_file
+    detect_compose
+    if [ ${#COMPOSE_CMD[@]} -eq 0 ]; then
+      echo "Error: Advanced stack requires docker compose, docker-compose, or podman-compose."
+      exit 1
+    fi
+    "${COMPOSE_CMD[@]}" --project-directory "$SCRIPT_DIR" -f "$SCRIPT_DIR/deploy/docker-compose.advanced.yml" up --build -d "$@"
+    record_mode "compose"
+    echo "Advanced OdinRun headless stack is running (API: http://localhost:3001)."
+    ;;
+  cli)
+    run_cli "$@"
+    ;;
+  init|setup|pipelines|runs|rules|runners|secrets|settings|analytics|artifacts|diagnose|history)
+    run_cli "$COMMAND" "$@"
+    ;;
+  help|-h|--help)
+    show_help
     ;;
   *)
     show_help

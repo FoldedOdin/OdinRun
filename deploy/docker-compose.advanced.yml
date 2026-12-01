@@ -68,20 +68,6 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
-  frontend:
-    restart: unless-stopped
-    build:
-      context: .
-      dockerfile: frontend/Dockerfile
-    ports:
-      - "3000:3000"
-    env_file: ./deploy/.env
-    depends_on:
-      - api
-    volumes:
-      - ./frontend:/app:z
-      - /app/node_modules
-
   jaeger:
     image: jaegertracing/all-in-one:latest
     restart: unless-stopped

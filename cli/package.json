@@ -5,7 +5,8 @@
   "main": "dist/index.js",
   "type": "module",
   "bin": {
-    "pos": "./dist/index.js"
+    "pos": "./dist/index.js",
+    "odinrun": "./dist/index.js"
   },
   "scripts": {
     "build": "tsup",

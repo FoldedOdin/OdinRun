@@ -84,24 +84,42 @@ pipelinesRouter.delete("/:id", async (req, res, next) => {
 pipelinesRouter.post("/:id/trigger", async (req, res, next) => {
   try {
     const pipelineId = decodeURIComponent(req.params.id);
-    
-    // Fetch latest commit
-    const commitSha = await githubService.fetchLatestCommit(pipelineId);
+    const body =
+      typeof req.body === "object" && req.body !== null
+        ? (req.body as Record<string, unknown>)
+        : {};
+    const branch =
+      typeof body.branch === "string" && body.branch.trim() !== ""
+        ? body.branch.trim()
+        : "manual-trigger";
+    const providedSha =
+      typeof body.commitSha === "string" && body.commitSha.trim() !== ""
+        ? body.commitSha.trim()
+        : null;
+    const providedYaml =
+      typeof body.rawYaml === "string" && body.rawYaml.trim() !== "" ? body.rawYaml : null;
+
+    // Fetch latest commit unless explicitly supplied by CLI
+    const commitSha = providedSha ?? (await githubService.fetchLatestCommit(pipelineId));
     if (!commitSha) {
       return res.status(400).json({ error: "Failed to fetch latest commit from GitHub" });
     }
 
-    // Fetch pipeline yaml (.odinrun.yml or .pipelineos.yml)
-    const rawYaml = await githubService.fetchPipelineYaml(pipelineId, commitSha);
+    // Fetch pipeline yaml (.odinrun.yml or .pipelineos.yml) unless explicitly supplied
+    const rawYaml = providedYaml ?? (await githubService.fetchPipelineYaml(pipelineId, commitSha));
     if (rawYaml) {
-      await container.persistence.pipelineRepository.upsertSummaryStats(pipelineId, commitSha, rawYaml);
+      await container.persistence.pipelineRepository.upsertSummaryStats(
+        pipelineId,
+        commitSha,
+        rawYaml,
+      );
     }
 
     // Queue the run
     const run = await container.persistence.runRepository.create({
       pipelineId,
       commitSha,
-      branch: "manual-trigger",
+      branch,
       triggeredBy: "user",
       event: "manual",
       status: "queued",

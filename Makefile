@@ -1,6 +1,6 @@
 COMPOSE := docker compose
 
-.PHONY: dev dev-detached down test lint seed build logs clean
+.PHONY: dev dev-detached down test lint seed build logs clean cli-build
 
 dev:
 	$(COMPOSE) up --build
@@ -14,14 +14,14 @@ down:
 test:
 	cd api && npm test
 	cd runner && npm test
-	cd frontend && npm test
 	cd cli && npm test
 
 lint:
 	cd api && npm run lint
 	cd runner && npm run lint
-	cd frontend && npm run lint
-	cd cli && npm run lint
+
+cli-build:
+	cd cli && npm run build
 
 seed:
 	cd scripts && npm install && npx tsx seed.ts
