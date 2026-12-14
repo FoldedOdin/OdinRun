@@ -1,57 +1,64 @@
-# Contributing to PipelineOS
+# Contributing to OdinRun
 
-Thanks for helping improve PipelineOS.
+Thanks for helping improve **OdinRun**!
 
 ## Development setup
 
 ### Prerequisites
 
-- Docker Desktop (Compose v2)
-- Node.js 20+ (CI uses Node 24)
+- Docker Engine / Docker Desktop (Compose v2)
+- Node.js 22+ (Docker images and CI use Node 24)
 
-### One command from fresh clone
+### Quick start from a fresh clone
 
 ```bash
 cp deploy/.env.example deploy/.env
-cp .env.example .env
-./pipelineos start
+./odinrun start
 ```
 
-Then open:
+Verify the stack and CLI:
 
-- Dashboard: `http://localhost:3000`
 - API health: `http://localhost:3001/health`
+- Prometheus metrics: `http://localhost:3001/metrics`
+- CLI diagnostics: `./odinrun doctor` (or `pos doctor` if installed globally from `cli/`)
 
-## Repo structure
+For production-style local testing with MongoDB, Redis, and Jaeger:
 
-- `api/`: Express + TypeScript API (MongoDB, webhooks, internal runner endpoints)
-- `runner/`: Node runner that executes Docker stages and streams logs/metrics
-- `frontend/`: React dashboard (runs, live logs, intelligence views)
-- `deploy/`: Docker Compose and env templates
-- `docs/`: design notes / PIPs
+```bash
+./odinrun advanced
+```
+
+## Repository structure
+
+- `api/`: Express 5 + TypeScript API (SQLite/MongoDB persistence, durable `SqliteJobQueue`/BullMQ, offset-resumable SSE/WS log streaming, `ObservabilityService` + `PrometheusSink` `/metrics`, AI diagnosis, and remediation engine)
+- `runner/`: Docker stage executor (`dockerode` via `tecnativa/docker-socket-proxy`, ephemeral `tmpfs` git credentials, persistent cache volumes, artifact globbing, and `InProcessEventBus`)
+- `cli/`: Zero-dependency CLI control plane (`pos` / `odinrun`, built on Commander, native `fetch`, and `node:util` `styleText`)
+- `shared/`: `@odinrun/shared` runtime schema validators for `.odinrun.yml` and API payloads (`tsconfig.base.json`)
+- `deploy/`: Docker Compose overrides and environment templates
+- `wiki/` & `docs/`: documentation and architecture notes
 
 ## Quality gates
 
-Run these before opening a PR:
+Run these checks before opening a PR:
 
 ```bash
-cd api && npm ci && npm run lint && npm test
-cd ../runner && npm ci && npm run lint && npm test
-cd ../frontend && npm ci && npm run lint && npm run build
+cd shared && ../api/node_modules/.bin/tsc -p tsconfig.json
+cd ../api && npm run lint && npm run format:check && npm run build && npm test
+cd ../runner && npm run lint && npm run format:check && npm run build && npm test
+cd ../cli && npm test && npm run build
 ```
 
 ## Pull request expectations
 
-- Keep PRs focused; avoid drive-by refactors.
-- Include a clear **Why this change** in the PR title or description.
-- Add/update tests when changing core behavior.
-- Do not commit secrets (`.env`, tokens, private keys). See `SECURITY.md`.
+- Keep PRs focused; avoid unrelated refactors.
+- Include a clear **Why this change** summary in the PR description.
+- Add or update Vitest tests when changing core behavior or schemas.
+- Never commit secrets (`.env`, `deploy/.env`, tokens, private keys). See [SECURITY.md](SECURITY.md).
 
-## Reporting bugs / feature requests
+## Reporting bugs & feature requests
 
 Use GitHub Issues and include:
 
-- What you expected vs what happened
-- Steps to reproduce
-- Logs/screenshots (redact secrets)
-
+- What you expected vs. what happened
+- Steps to reproduce (and `.odinrun.yml` snippet if relevant)
+- Relevant logs or `pos doctor` output with all secrets redacted
