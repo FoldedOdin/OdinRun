@@ -1,43 +1,58 @@
 # AI Diagnosis & Auto-Remediation
 
-OdinRun goes beyond standard CI/CD runtimes by embedding intelligent failure analysis and automatic remediation capabilities.
+OdinRun embeds automated log preprocessing, AI root-cause analysis, and rule-based recovery actions driven directly from the CLI.
 
 ---
 
 ## 🤖 AI Root Cause Analysis
 
-When a pipeline stage fails, OdinRun extracts failure logs and sends them to your configured AI provider to generate actionable diagnosis reports.
+When a pipeline stage fails, OdinRun preprocesses the failure logs via `LogPreprocessor` before invoking your AI provider:
+* **ANSI Stripping**: Removes terminal color/control escape sequences.
+* **High-Signal Extraction**: Captures `Error:`, `FATAL`, `panic:`, `AssertionError`, `npm ERR!`, `TS\d{4}:`, and non-zero exit code blocks with surrounding context.
+* **Context Window Budgeting**: Slices the final ~150 lines within a 10,000-character budget so local LLMs do not overflow their context window.
+* **Secret Redaction**: Scrubs tokens, PATs, Bearer headers, and private keys via `SecretRedactor` before sending logs externally.
+
+Run diagnosis manually at any time from the CLI:
+
+```bash
+pos diagnose <runId> <stageName>               # AI-powered diagnosis
+pos diagnose <runId> <stageName> --heuristic   # Fast local regex scan
+pos history --pipeline owner/repo              # View AI remediation history
+```
 
 ### Supported AI Providers
 
-1. **Ollama (Local & Private - Recommended)**:
-   - Uses locally hosted open LLMs (e.g. `llama3`, `codellama`, `mistral`).
-   - Keeps 100% of pipeline logs inside your infrastructure.
-   - Configure in `deploy/.env`:
-     ```env
-     LLM_PROVIDER=ollama
-     OLLAMA_BASE_URL=http://localhost:11434
-     OLLAMA_MODEL=llama3
-     ```
+1. **Ollama (Local & Private — Recommended)**:
+   ```env
+   PIPELINEOS_AI_PROVIDER=ollama
+   OLLAMA_API_URL=http://localhost:11434/api/chat
+   OLLAMA_API_MODEL=llama3.1
+   ```
 
 2. **OpenAI**:
-   - Uses OpenAI models (`gpt-4o`, `gpt-4-turbo`).
-   - Configure in `deploy/.env`:
-     ```env
-     LLM_PROVIDER=openai
-     OPENAI_API_KEY=sk-...
-     ```
+   ```env
+   PIPELINEOS_AI_PROVIDER=openai
+   OPENAI_API_KEY=sk-...
+   OPENAI_API_MODEL=gpt-4o-mini
+   ```
 
 ---
 
 ## 🛠️ Auto-Remediation Engine
 
-OdinRun allows you to configure automated recovery rules. When a pipeline stage fails with a matching log pattern or exit code, OdinRun can automatically apply recovery actions (e.g., auto-retrying, dynamic variable injection, or clearing caches).
+Configure automated recovery rules from the CLI so matching failures trigger retries, cleanup commands, or remediation commands automatically:
 
-### Configuring Rules
+```bash
+# Retry up to 3 times on ETIMEDOUT with a 10s backoff
+pos rules add \
+  --name "Retry transient network timeouts" \
+  --stage test \
+  --action retry \
+  --stderr ETIMEDOUT \
+  --max-attempts 3 \
+  --backoff 10
 
-In the OdinRun React Dashboard $\rightarrow$ **Rules**:
-
-1. **Rule Name**: e.g., `Retry Flaky Integration Tests`
-2. **Match Pattern**: e.g., `ETIMEDOUT` or exit code `137` (OOM)
-3. **Action**: `Retry Stage` (with configurable max attempts & backoff delay)
+# List or remove rules
+pos rules list --pipeline owner/repo
+pos rules rm <ruleId>
+```

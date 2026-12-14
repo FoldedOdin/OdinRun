@@ -173,6 +173,29 @@ describe("handleSseStream", () => {
     expect(res1.written.some((d) => d.includes("only-for-A"))).toBe(true);
     expect(res2.written.some((d) => d.includes("only-for-A"))).toBe(false);
   });
+
+  it("replays missed log chunks when reconnecting with ?fromOffset= and redacts secrets", async () => {
+    const { handleSseStream } = await import("./logStream.js");
+    const { observabilityService } = await import("../services/observabilityService.js");
+
+    observabilityService.ingestBatch([
+      { type: "log", payload: { runId: "run-replay-1" }, chunk: "first-" },
+      { type: "log", payload: { runId: "run-replay-1" }, chunk: "token=ghp_123456789012345678901234567890123456" },
+    ]);
+
+    const req = {
+      ...makeReq("run-replay-1"),
+      query: { fromOffset: "6" },
+    };
+    const res = makeRes();
+
+    handleSseStream(req as never, res as never);
+
+    expect(res.written.some((d) => d.includes("first-"))).toBe(false);
+    expect(res.written.some((d) => d.includes("[REDACTED]"))).toBe(true);
+    expect(res.written.some((d) => d.includes("ghp_123456789012345678901234567890123456"))).toBe(false);
+    expect(res.written.some((d) => d.startsWith("id: "))).toBe(true);
+  });
 });
 
 // ── WebSocket auth ─────────────────────────────────────────────────────────

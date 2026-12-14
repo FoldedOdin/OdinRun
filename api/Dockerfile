@@ -2,6 +2,7 @@ FROM node:24-alpine
 
 WORKDIR /app
 
+COPY shared/ /shared/
 COPY api/package.json api/package-lock.json ./
 RUN npm ci
 

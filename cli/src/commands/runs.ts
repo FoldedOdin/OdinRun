@@ -1,5 +1,5 @@
 import type { Command } from "commander";
-import chalk from "chalk";
+import { style as chalk } from "../style.js";
 import type { RunStreamEvent } from "../client.js";
 import { createClientFromCommand, handleCliError, isJsonOutput, printJson } from "../context.js";
 import { colorStatus, formatBytes, formatDuration, formatTimestamp } from "../formatters.js";

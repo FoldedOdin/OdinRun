@@ -1,21 +1,12 @@
 /**
  * logStream.ts
  *
- * Real-time log and status delivery to browser clients.
+ * Real-time log and status delivery to browser & CLI clients with offset-indexed
+ * ring-buffer replay (`?fromOffset=<bytes>` or `Last-Event-ID` header).
  *
- * Two transports are provided — clients can use whichever suits their environment:
- *
- *   WebSocket   ws://<host>/ws/runs/:runId
- *   SSE         GET /api/runs/:id/stream   (EventSource-compatible)
- *
- * Both require a valid session (JWT cookie) or an explicit `?token=<jwt>` query
- * parameter so unauthenticated browsers cannot tail arbitrary run logs.
- *
- * Event shape (same for both transports, JSON-serialised):
- *   { type: "hello",        runId, timestamp }
- *   { type: "log",          runId, stageName, chunk, timestamp }
- *   { type: "stage_status", runId, stageName, status, timestamp }
- *   { type: "run_status",   runId, status, timestamp }
+ * Two transports are provided:
+ *   WebSocket   ws://<host>/ws/runs/:runId?fromOffset=0
+ *   SSE         GET /api/runs/:id/stream?fromOffset=0
  */
 import type { IncomingMessage } from "http";
 import type { Server } from "http";
@@ -25,10 +16,7 @@ import type { WebSocket } from "ws";
 import type { Logger } from "pino";
 import jwt from "jsonwebtoken";
 import { observabilityService } from "../services/observabilityService.js";
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
+import { SecretRedactor } from "../services/ai/SecretRedactor.js";
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -44,10 +32,6 @@ function safeJsonStringify(value: unknown): string {
 
 const JWT_SECRET = process.env.JWT_SECRET ?? "fallback_secret_do_not_use_in_prod";
 
-/**
- * Validate a JWT from a cookie header string or explicit token value.
- * Returns true in test mode so unit tests don't need real tokens.
- */
 function isAuthorised(tokenValue: string | undefined): boolean {
   if (process.env.NODE_ENV === "test") return true;
   if (!tokenValue) return false;
@@ -59,36 +43,56 @@ function isAuthorised(tokenValue: string | undefined): boolean {
   }
 }
 
-/** Extract `token` cookie value from a raw `Cookie:` header string. */
 function extractCookieToken(cookieHeader: string | undefined): string | undefined {
   if (!cookieHeader) return undefined;
   const match = /(?:^|;\s*)token=([^;]+)/.exec(cookieHeader);
   return match?.[1];
 }
 
-/** Parse runId from `/ws/runs/:runId` or `/api/runs/:runId/stream`. */
 function parseRunIdFromPath(rawUrl: string): string | null {
   const path = (rawUrl.split("?")[0] ?? "").split("#")[0] ?? "";
-  // WebSocket path
   let m = /^\/ws\/runs\/([^/]+)$/.exec(path);
   if (m) return decodeURIComponent(m[1] ?? "");
-  // SSE path (handled by Express router, but keep consistent)
   m = /^\/api\/runs\/([^/]+)\/stream$/.exec(path);
   if (m) return decodeURIComponent(m[1] ?? "");
   return null;
 }
 
-// Replaced custom broadcast with observabilityService
+function parseFromOffset(raw: unknown): number | null {
+  if (typeof raw !== "string" || raw.trim() === "") return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return Math.floor(n);
+}
 
-// ---------------------------------------------------------------------------
-// WebSocket server
-// ---------------------------------------------------------------------------
+function formatStreamPayload(event: any): Record<string, unknown> {
+  let payloadToSend: Record<string, unknown> =
+    event?.payload && typeof event.payload.type === "string"
+      ? { ...event.payload }
+      : { ...event };
 
-/**
- * Attaches the WebSocket log streaming server to an existing HTTP server.
- * Connect to `ws://<host>/ws/runs/:runId` (or `wss://` in production).
- * Pass a JWT in the `token` cookie or `?token=<jwt>` query parameter.
- */
+  if (event?.type === "StageStatusChanged") {
+    payloadToSend = {
+      type: "stage_status",
+      runId: event.payload.runId,
+      stageName: event.payload.stageName,
+      status: event.payload.status,
+      timestamp: nowIso(),
+    };
+  } else if (event?.type === "RunStatusChanged") {
+    payloadToSend = {
+      type: "run_status",
+      runId: event.payload.runId,
+      status: event.payload.status,
+      timestamp: nowIso(),
+    };
+  } else if (typeof payloadToSend.chunk === "string") {
+    payloadToSend.chunk = SecretRedactor.redact(payloadToSend.chunk);
+  }
+
+  return payloadToSend;
+}
+
 export function attachLogWebSocketServer(httpServer: Server, logger: Logger): void {
   const wss = new WebSocketServer({ noServer: true });
 
@@ -101,7 +105,6 @@ export function attachLogWebSocketServer(httpServer: Server, logger: Logger): vo
       return;
     }
 
-    // Auth: try cookie first, then ?token= query param.
     const qs = new URLSearchParams(url.includes("?") ? url.slice(url.indexOf("?") + 1) : "");
     const cookieToken = extractCookieToken(req.headers.cookie);
     const queryToken = qs.get("token") ?? undefined;
@@ -114,66 +117,63 @@ export function attachLogWebSocketServer(httpServer: Server, logger: Logger): vo
       return;
     }
 
+    const fromOffset = parseFromOffset(qs.get("fromOffset"));
+
     wss.handleUpgrade(req, socket, head, (ws) => {
-      wss.emit("connection", ws, req, runId);
+      wss.emit("connection", ws, req, runId, fromOffset);
     });
   });
 
-  wss.on("connection", (ws: WebSocket, _req: IncomingMessage, runId: string) => {
-    ws.send(
-      safeJsonStringify({ type: "hello", runId, timestamp: nowIso() }),
-    );
+  wss.on(
+    "connection",
+    (ws: WebSocket, _req: IncomingMessage, runId: string, fromOffset: number | null = null) => {
+      ws.send(
+        safeJsonStringify({
+          type: "hello",
+          runId,
+          currentOffset: observabilityService.getLogOffset(runId),
+          timestamp: nowIso(),
+        }),
+      );
 
-    const unsubscribe = observabilityService.subscribeToRun(runId, (event: any) => {
-      if (ws.readyState === ws.OPEN) {
-        let payloadToSend =
-          event?.payload && typeof event.payload.type === "string" ? event.payload : event;
-          
-        if (event?.type === "StageStatusChanged") {
-          payloadToSend = {
-            type: "stage_status",
-            runId: event.payload.runId,
-            stageName: event.payload.stageName,
-            status: event.payload.status,
-            timestamp: nowIso(),
-          };
-        } else if (event?.type === "RunStatusChanged") {
-          payloadToSend = {
-            type: "run_status",
-            runId: event.payload.runId,
-            status: event.payload.status,
-            timestamp: nowIso(),
-          };
+      let lastReplayedOffset = -1;
+      if (fromOffset !== null) {
+        const missed = observabilityService.getBufferedLogsSince(runId, fromOffset);
+        for (const entry of missed) {
+          if (ws.readyState === ws.OPEN) {
+            ws.send(safeJsonStringify(formatStreamPayload(entry.event)));
+            lastReplayedOffset = Math.max(lastReplayedOffset, entry.nextOffset);
+          }
         }
-        
-        ws.send(safeJsonStringify(payloadToSend));
       }
-    });
 
-    ws.on("close", () => {
-      unsubscribe();
-    });
+      const unsubscribe = observabilityService.subscribeToRun(runId, (event: any) => {
+        if (ws.readyState !== ws.OPEN) return;
+        const eventNextOffset =
+          typeof event?.nextOffset === "number" ? event.nextOffset : undefined;
+        if (
+          eventNextOffset !== undefined &&
+          lastReplayedOffset >= 0 &&
+          eventNextOffset <= lastReplayedOffset
+        ) {
+          return;
+        }
+        ws.send(safeJsonStringify(formatStreamPayload(event)));
+      });
 
-    ws.on("error", (err: Error) => {
-      logger.debug({ err, runId }, "websocket client error");
-    });
-  });
+      ws.on("close", () => {
+        unsubscribe();
+      });
+
+      ws.on("error", (err: Error) => {
+        logger.debug({ err, runId }, "websocket client error");
+      });
+    },
+  );
 
   logger.info("websocket log stream attached");
 }
 
-// ---------------------------------------------------------------------------
-// SSE handler (used by Express router)
-// ---------------------------------------------------------------------------
-
-/**
- * Express route handler for `GET /api/runs/:id/stream`.
- *
- * Keeps the HTTP connection open and pushes newline-delimited Server-Sent
- * Events as log chunks, stage status changes, and run status changes arrive.
- *
- * Auth is handled by the Express `requireAuth` middleware that wraps /api/*.
- */
 export function handleSseStream(req: Request, res: Response): void {
   const runId =
     typeof req.params.id === "string"
@@ -187,44 +187,55 @@ export function handleSseStream(req: Request, res: Response): void {
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
-  res.setHeader("X-Accel-Buffering", "no"); // disable nginx buffering
+  res.setHeader("X-Accel-Buffering", "no");
   res.flushHeaders();
 
-  // Register this response as a streaming client.
-  const unsubscribe = observabilityService.subscribeToRun(runId, (event: any) => {
-    let payloadToSend =
-      event?.payload && typeof event.payload.type === "string" ? event.payload : event;
-      
-    if (event?.type === "StageStatusChanged") {
-      payloadToSend = {
-        type: "stage_status",
-        runId: event.payload.runId,
-        stageName: event.payload.stageName,
-        status: event.payload.status,
-        timestamp: nowIso(),
-      };
-    } else if (event?.type === "RunStatusChanged") {
-      payloadToSend = {
-        type: "run_status",
-        runId: event.payload.runId,
-        status: event.payload.status,
-        timestamp: nowIso(),
-      };
-    }
-    
-    const data = safeJsonStringify(payloadToSend);
-    const frame = `data: ${data}\n\n`;
+  const queryFromOffset = parseFromOffset((req.query as Record<string, unknown> | undefined)?.fromOffset);
+  const headerLastId =
+    typeof req.header === "function" ? parseFromOffset(req.header("last-event-id")) : null;
+  const fromOffset = queryFromOffset ?? headerLastId;
+
+  const writeSsePayload = (payload: Record<string, unknown>, eventId?: number) => {
+    const data = safeJsonStringify(payload);
+    const idPrefix = eventId !== undefined ? `id: ${eventId}\n` : "";
+    const frame = `${idPrefix}data: ${data}\n\n`;
     try {
       res.write(frame);
     } catch {
       // ignore
     }
-  });
+  };
 
   // Send initial "hello" event.
-  res.write(`data: ${safeJsonStringify({ type: "hello", runId, timestamp: nowIso() })}\n\n`);
+  writeSsePayload({
+    type: "hello",
+    runId,
+    currentOffset: observabilityService.getLogOffset(runId),
+    timestamp: nowIso(),
+  });
 
-  // Keep-alive ping every 25 s so proxies don't close idle connections.
+  let lastReplayedOffset = -1;
+  if (fromOffset !== null) {
+    const missed = observabilityService.getBufferedLogsSince(runId, fromOffset);
+    for (const entry of missed) {
+      writeSsePayload(formatStreamPayload(entry.event), entry.nextOffset);
+      lastReplayedOffset = Math.max(lastReplayedOffset, entry.nextOffset);
+    }
+  }
+
+  const unsubscribe = observabilityService.subscribeToRun(runId, (event: any) => {
+    const eventNextOffset =
+      typeof event?.nextOffset === "number" ? event.nextOffset : undefined;
+    if (
+      eventNextOffset !== undefined &&
+      lastReplayedOffset >= 0 &&
+      eventNextOffset <= lastReplayedOffset
+    ) {
+      return;
+    }
+    writeSsePayload(formatStreamPayload(event), eventNextOffset);
+  });
+
   const keepAlive = setInterval(() => {
     try {
       res.write(": ping\n\n");
@@ -238,5 +249,3 @@ export function handleSseStream(req: Request, res: Response): void {
     unsubscribe();
   });
 }
-
-// Replaced publisher functions with direct ObservabilityService ingestion in runnerService

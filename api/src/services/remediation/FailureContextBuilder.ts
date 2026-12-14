@@ -5,6 +5,7 @@ import type {
 } from "../../domain/index.js";
 import type { IPersistenceAdapter } from "../../domain/interfaces/database/IPersistenceAdapter.js";
 import type { ILogStorageAdapter } from "../../domain/interfaces/storage/ILogStorageAdapter.js";
+import { preprocessLogsForDiagnosis } from "../ai/LogPreprocessor.js";
 
 export class FailureContextBuilder {
   constructor(
@@ -39,9 +40,13 @@ export class FailureContextBuilder {
       for await (const chunk of logStream) {
         logData += chunk;
       }
-      // Simple tail
-      const lines = logData.split("\n");
-      tailLogs = lines.slice(Math.max(lines.length - 100, 0)).join("\n");
+      const preprocessed = preprocessLogsForDiagnosis(logData, {
+        tailLines: 150,
+        maxChars: 10_000,
+        stageName,
+        exitCode: exitCode ?? stage.exitCode ?? undefined,
+      });
+      tailLogs = preprocessed.processedLogs;
     } catch (err: any) {
       // If logs aren't available yet or failed
       tailLogs = `Failed to retrieve logs: ${err.message}`;

@@ -1,5 +1,5 @@
 import type { Command } from "commander";
-import chalk from "chalk";
+import { style as chalk } from "../style.js";
 import { createClientFromCommand, handleCliError, isJsonOutput, printJson } from "../context.js";
 
 export function registerRuleCommands(program: Command): void {

@@ -15,6 +15,22 @@ import { PollingWorker } from "./services/pollingWorker.js";
 function createRootLogger(): Logger {
   return pino({
     level: process.env.NODE_ENV === "production" ? "info" : "debug",
+    redact: {
+      paths: [
+        "req.headers.authorization",
+        "req.headers['x-internal-api-key']",
+        "req.headers.cookie",
+        "*.password",
+        "*.token",
+        "*.secret",
+        "*.apiKey",
+        "*.github_pat",
+        "*.GITHUB_PAT",
+        "*.SSH_PRIVATE_KEY",
+        "*.DEPLOY_KEY",
+      ],
+      censor: "[REDACTED]",
+    },
   });
 }
 

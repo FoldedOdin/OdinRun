@@ -86,4 +86,58 @@ jobs:
     expect(pipeline.stages[0].name).toBe("build");
     expect(pipeline.stages[0].run).toContain('echo "Eveythings OK!"');
   });
+
+  it("reports line-accurate errors for invalid env shapes and circular dependencies", () => {
+    try {
+      parsePipelineYaml(`
+name: bad-env
+stages:
+  - name: build
+    image: node:20
+    run: npm test
+    env:
+      PORT: 3000
+`);
+      expect.fail("expected schema error");
+    } catch (err) {
+      expect(err).toBeInstanceOf(Error);
+      const msg = (err as Error).message;
+      expect(msg).toContain("line 8");
+      expect(msg).toContain("expected string");
+    }
+
+    expect(() =>
+      parsePipelineYaml(`
+name: cycle
+stages:
+  - name: a
+    image: alpine:3.20
+    run: echo a
+    depends_on: [b]
+  - name: b
+    image: alpine:3.20
+    run: echo b
+    depends_on: [a]
+`),
+    ).toThrow(/circular dependency/i);
+  });
+
+  it("parses named cache volume syntax", () => {
+    const pipeline = parsePipelineYaml(`
+name: cached
+stages:
+  - name: build
+    image: node:20-alpine
+    run: npm ci
+    cache:
+      volume: npm-store
+      mountPath: /root/.npm
+`);
+    expect(pipeline.stages[0]?.cache).toEqual({
+      key: "npm-store",
+      volume: "npm-store",
+      mountPath: "/root/.npm",
+      paths: ["/root/.npm"],
+    });
+  });
 });

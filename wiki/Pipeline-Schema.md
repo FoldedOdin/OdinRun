@@ -1,12 +1,12 @@
 # Pipeline Configuration & Schema
 
-OdinRun pipelines are defined in YAML format placed at the root of your repository. OdinRun supports both `.odinrun.yml` (recommended) and `.pipelineos.yml` (for legacy compatibility).
+OdinRun pipelines are defined in YAML at the root of your repository and validated against `@odinrun/shared` with line-accurate error reporting before dispatch. OdinRun supports `.odinrun.yml` (recommended) and `.pipelineos.yml` (legacy compatibility), as well as GitHub Actions `jobs` syntax fallback.
 
 ---
 
 ## 📁 Supported Filenames
 
-OdinRun checks candidate filenames at the repository root in the following priority order:
+OdinRun checks candidate filenames at the repository root in priority order:
 1. `.odinrun.yml`
 2. `.odinrun.yaml`
 3. `.pipelineos.yml`
@@ -27,6 +27,10 @@ stages:
     image: node:20-alpine
     run: npm ci
     timeout_minutes: 5
+    cache:
+      key: npm-deps
+      paths:
+        - node_modules
 
   - name: lint
     image: node:20-alpine
@@ -42,6 +46,9 @@ stages:
     env:
       NODE_ENV: test
       CI: "true"
+    artifacts:
+      - coverage/**/*.xml
+      - dist/*.js
 ```
 
 ---
@@ -51,8 +58,9 @@ stages:
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `name` | String | No | Human-readable name for the pipeline |
-| `on` | List<String> | No | Trigger events (e.g. `push`, `pull_request`) |
-| `stages` | List<Object> | Yes | Array of stage execution steps |
+| `repository` | String | No | Optional repository slug |
+| `on` | List<String> | No | Trigger events (`push`, `pull_request`) |
+| `stages` | List<Object> | Yes* | Array of stage execution steps (*or `jobs` mapping for GitHub Actions syntax) |
 
 ---
 
@@ -60,15 +68,19 @@ stages:
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `name` | String | Yes | Unique identifier for the stage within the pipeline |
-| `image` | String | Yes | Docker image to execute the stage in (e.g. `node:20-alpine`, `python:3.11-slim`) |
-| `run` | String | Yes | Shell script or command string executed inside the stage container |
-| `depends_on` | List<String> | No | List of stage names that must complete successfully before this stage begins (DAG execution) |
-| `env` | Key-Value Object | No | Environment variables passed into the stage container |
-| `timeout_minutes` | Number | No | Maximum execution time in minutes before stage times out |
+| `name` | String | Yes | Unique stage identifier within the pipeline |
+| `image` | String | Yes | Docker image for the stage container |
+| `run` | String | Yes | Shell command or multi-line script executed in `/workspace` |
+| `depends_on` | List<String> | No | Upstream stage names (validated for missing references and cycles) |
+| `env` | Record<String, String> | No | String environment variables passed into the stage container |
+| `timeout_minutes` | Positive Int | No | Execution timeout before container termination |
+| `artifacts` | List<String> | No | Relative file paths or glob patterns uploaded after stage success |
+| `cache` | Object | No | `{ key, paths }` (persistent volume per repo/branch/key) or `{ volume, mountPath }` |
 
 ---
 
-## 🔀 Topological DAG Execution
+## 🔀 Topological DAG Execution & Caching
 
-OdinRun automatically resolves stage dependencies into a Directed Acyclic Graph (DAG). Stages with no `depends_on` run in parallel. Dependent stages wait for all ancestor stages to complete cleanly.
+* **DAG Validation**: `@odinrun/shared` checks for duplicate stage names, missing `depends_on` targets, circular dependencies, and invalid `env` types with line and column numbers.
+* **Persistent Cache Volumes**: By default (`PERSISTENT_CACHE_VOLUMES=true`), stage `cache` mounts deterministic Docker named volumes (`odinrun-cache-<sha256>`) scoped to repository, branch, and key so dependencies persist across runs.
+* **Artifact Globbing**: Patterns in `artifacts` are resolved inside `/workspace` (blocking `..` traversal) and archived automatically to Local or S3/MinIO storage.

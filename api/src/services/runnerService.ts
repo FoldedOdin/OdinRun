@@ -2,10 +2,25 @@ import { container } from "../bootstrap/index.js";
 import type { UpdateRunInput } from "../domain/index.js";
 import { flakinessService } from "../services/flakinessService.js";
 import { observabilityService } from "../services/observabilityService.js";
+import { SecretRedactor } from "../services/ai/SecretRedactor.js";
 import { Scheduler } from "../services/scheduling/Scheduler.js";
 import { pino } from "pino";
 
-const runnerServiceLogger = pino({ name: "runnerService" });
+const runnerServiceLogger = pino({
+  name: "runnerService",
+  redact: {
+    paths: [
+      "*.password",
+      "*.token",
+      "*.secret",
+      "*.apiKey",
+      "*.GITHUB_PAT",
+      "*.SSH_PRIVATE_KEY",
+      "*.DEPLOY_KEY",
+    ],
+    censor: "[REDACTED]",
+  },
+});
 
 type RunStatus = "queued" | "running" | "success" | "failed" | "cancelled";
 type StageStatus = "pending" | "running" | "success" | "failed" | "skipped";
@@ -398,7 +413,7 @@ export const runnerService = {
     const run = await container.persistence.runRepository.findById(runId);
     if (run === null) return false;
 
-    const chunk = logs;
+    const chunk = SecretRedactor.redact(logs);
 
     try {
       await container.logStorage.appendLog(run.pipelineId, runId, stageName, chunk);

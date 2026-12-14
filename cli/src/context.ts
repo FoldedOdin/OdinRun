@@ -1,5 +1,5 @@
 import type { Command } from "commander";
-import chalk from "chalk";
+import { style as chalk } from "./style.js";
 import { PipelineClient } from "./client.js";
 
 export interface GlobalCliOptions {

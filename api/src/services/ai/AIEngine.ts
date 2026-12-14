@@ -3,6 +3,7 @@ import type { AIContext } from "../../domain/interfaces/ai/AIContext.js";
 import type { IAIProvider } from "../../domain/interfaces/ai/IAIProvider.js";
 import type { RecoveryActionDecision } from "../remediation/RecoveryActions.js";
 import { SecretRedactor } from "./SecretRedactor.js";
+import { preprocessLogsForDiagnosis } from "./LogPreprocessor.js";
 import { MockProvider } from "./providers/MockProvider.js";
 import { OpenAIProvider } from "./providers/OpenAIProvider.js";
 import { OllamaProvider } from "./providers/OllamaProvider.js";
@@ -77,8 +78,14 @@ export class AIEngine {
       }
     }
 
-    // 2. Redact logs
+    // 2. Redact logs & constrain context window for LLM providers
     const redactedLogs = SecretRedactor.redact(context.tailLogs || "", extraSecrets);
+    const { processedLogs } = preprocessLogsForDiagnosis(redactedLogs, {
+      tailLines: 150,
+      maxChars: 10_000,
+      stageName: context.stageName,
+      exitCode: context.exitCode,
+    });
 
     // 3. Compute Failure Fingerprint
     const fingerprint = FailureFingerprint.compute(
@@ -132,7 +139,7 @@ export class AIEngine {
       stageName: context.stageName,
       exitCode: context.exitCode,
       stageError: context.stageError,
-      tailLogs: redactedLogs,
+      tailLogs: processedLogs,
       attemptCount: context.attemptCount,
       artifacts: context.artifacts || [],
       historicalFixes: historicalFixes.length > 0 ? historicalFixes : undefined,

@@ -1,6 +1,6 @@
 # Architecture & System Design
 
-OdinRun is built with a modular, pluggable architecture designed to run on a single machine or scale across a multi-node cluster.
+OdinRun is built as a modular, headless control-plane and runner fleet with pluggable storage, queue, AI, and observability adapters.
 
 ---
 
@@ -8,36 +8,39 @@ OdinRun is built with a modular, pluggable architecture designed to run on a sin
 
 ```mermaid
 graph TD
-    Client[Browser / React Dashboard] <-->|HTTP / WebSockets| API[OdinRun API Service]
-    GitHub[GitHub Webhook / Polling] -->|Push Events| API
-    API <--> Store[(Persistence Layer: SQLite / MongoDB)]
-    API <--> Queue[(Event Queue: InMemory / Redis)]
-    API <--> Runner[OdinRun Runner Service]
-    Runner <--> Docker[Docker Engine API]
+    CLI[OdinRun CLI - pos / odinrun] <-->|REST / SSE / WS / metrics| API[OdinRun API Service]
+    GitHub[GitHub Webhook / Polling] -->|Push / PR Events| API
+    API <--> Store[(Persistence: SQLite / MongoDB)]
+    API <--> Queue[(Job Queue: SQLite webhook_jobs / Redis BullMQ)]
+    API <-->|Internal API| Runner[OdinRun Runner Service]
+    Runner <-->|DOCKER_HOST tcp://docker-proxy:2375| Proxy[Docker Socket Proxy]
+    Proxy <-->|Read-only sock| Docker[Host Docker Daemon]
+    API -->|Enriched Events| Bus[ObservabilityService + PrometheusSink]
 ```
 
 ---
 
-## 📦 Core Services
+## 📦 Core Packages
 
-### 1. API Service (`api/`)
-* **Role**: Controls job scheduling, webhook ingestion, REST API endpoints, real-time WebSocket log streaming, and AI failure analysis.
-* **Technology**: Node.js, Express, WebSockets, Vitest.
+### 1. API Control Plane (`api/`)
+* **Role**: Handles webhook ingestion, durable job queueing, atomic run scheduling, offset-indexed SSE/WebSocket log streaming (`RunLogRingBuffer`), Prometheus metrics (`GET /metrics`), AI failure diagnosis, and auto-remediation rules.
+* **Technology**: Node.js, Express 5, `ws`, `better-sqlite3` / `mongoose`, `bullmq`, Vitest.
 
-### 2. Runner Service (`runner/`)
-* **Role**: Polling worker fleet process that claims queued pipeline runs, fetches workspace code, spawns Docker containers, streams live stdout/stderr, and calculates resource telemetry.
-* **Technology**: Node.js, `dockerode`, systemic process management.
+### 2. Runner Fleet (`runner/`)
+* **Role**: Claims queued runs, clones repositories using ephemeral `tmpfs` `GIT_ASKPASS` or `0600` SSH deploy keys (wiped in `finally`), executes hardened Docker containers (`CapDrop: ALL`, `no-new-privileges`, validated bind mounts), mounts persistent cache volumes, resolves artifact globs, and reconciles orphaned `odinrun.managed=true` containers on startup.
+* **Technology**: Node.js, `dockerode`, `yaml`, Vitest.
 
-### 3. Frontend Dashboard (`frontend/`)
-* **Role**: Modern React interface providing real-time telemetry graphs, live log output streaming, remediation rule configuration, and repository metrics.
-* **Technology**: React 18, Vite, Tailwind CSS, Lucide icons.
+### 3. Headless CLI (`cli/`)
+* **Role**: Zero-dependency terminal control plane (`pos` / `odinrun`) built on Commander, native global `fetch`, and `node:util` `styleText`.
+
+### 4. Shared Schema Package (`shared/`)
+* **Role**: Provides `@odinrun/shared` runtime schema validation for `.odinrun.yml` (with line-accurate YAML AST locations) and API request payloads.
 
 ---
 
-## 🔄 Pluggable Adapters
+## 🔄 Pluggable Adapters & Observability
 
-OdinRun abstracts data storage and event queueing through unified interface contracts:
-
-* **Persistence Adapters**: Switch between `SqlitePersistenceAdapter` (Simple Mode) and `MongoPersistenceAdapter` (Advanced Mode).
-* **Queue Adapters**: Switch between `InMemoryQueueAdapter` and `RedisQueueAdapter`.
-* **Telemetry & Logging**: Live resource stats (CPU/RAM) streaming directly from the Docker socket per active container.
+* **Persistence Adapters**: `SqlitePersistenceAdapter` (Simple Mode) and `MongoPersistenceAdapter` (Advanced Mode).
+* **Job Queue Adapters**: `SqliteJobQueue` (`webhook_jobs` table with crash/orphan recovery in Simple Mode) and `RedisJobQueue` (BullMQ in Advanced Mode).
+* **Log & Artifact Storage**: `LocalLogStorageAdapter` / `LocalArtifactStorageAdapter` or `S3LogStorageAdapter` / `S3ArtifactStorageAdapter` (S3 / MinIO).
+* **Observability Bus & Sinks**: `ObservabilityService` enriches events with correlation/trace context (`AsyncLocalStorage`), run-context caching, and explicit-ID deduplication, fanning out to `PrometheusSink` (`/metrics`) and SSE/WebSocket streams (`?fromOffset=`).

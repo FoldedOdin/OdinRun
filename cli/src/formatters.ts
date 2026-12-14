@@ -1,4 +1,4 @@
-import chalk from "chalk";
+import { style as chalk } from "./style.js";
 
 export function colorStatus(status: string | null | undefined): string {
   const s = (status ?? "unknown").toLowerCase();

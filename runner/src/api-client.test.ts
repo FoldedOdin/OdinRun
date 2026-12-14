@@ -165,3 +165,25 @@ describe("pingRunnerHeartbeat", () => {
     await expect(pingRunnerHeartbeat({ debug: vi.fn() } as never, 0, 1)).resolves.toBeUndefined();
   });
 });
+
+describe("resolveArtifactGlobs", () => {
+  it("resolves matching glob patterns safely inside workspacePath", async () => {
+    const fs = await import("node:fs/promises");
+    const os = await import("node:os");
+    const path = await import("node:path");
+
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "odinrun-glob-"));
+    try {
+      await fs.mkdir(path.join(dir, "dist", "sub"), { recursive: true });
+      await fs.writeFile(path.join(dir, "dist", "app.js"), "console.log(1);");
+      await fs.writeFile(path.join(dir, "dist", "sub", "helper.js"), "export {};");
+      await fs.writeFile(path.join(dir, "dist", "ignore.txt"), "skip");
+
+      const { resolveArtifactGlobs } = await import("./api-client.js");
+      const files = await resolveArtifactGlobs(dir, ["dist/**/*.js", "../etc/passwd", "/etc/hosts"]);
+      expect(files).toEqual(["dist/app.js", "dist/sub/helper.js"]);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+});

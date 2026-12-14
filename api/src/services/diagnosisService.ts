@@ -1,4 +1,5 @@
 import { container } from "../bootstrap/index.js";
+import { preprocessLogsForDiagnosis, stripAnsi } from "./ai/LogPreprocessor.js";
 
 export interface DiagnosisResult {
   summary: string;
@@ -89,7 +90,8 @@ export const diagnosisService = {
     const stage = stages.find((s) => typeof s === "object" && s !== null && s.name === stageName);
     if (stage === undefined) return null;
 
-    const logs = typeof stage.logs === "string" ? stage.logs : "";
+    const rawLogs = typeof stage.logs === "string" ? stage.logs : "";
+    const logs = stripAnsi(rawLogs);
     const status = stage.status;
     const hints = extractHints(logs, 12);
     const patterns = detectPatterns(logs);
@@ -110,10 +112,15 @@ export const diagnosisService = {
 
     let llmUsed = false;
     if (status === "failed" && logs.trim().length > 0 && process.env.OPENAI_API_KEY) {
-      const tail = logs.length > 12_000 ? logs.slice(-12_000) : logs;
+      const { processedLogs } = preprocessLogsForDiagnosis(logs, {
+        tailLines: 150,
+        maxChars: 10_000,
+        stageName,
+        exitCode: stage.exitCode ?? undefined,
+      });
       const llm = await maybeLlmSummarize(
-        tail,
-        hints.length > 0 ? hints : [tail.split(/\r?\n/).slice(-5).join("\n")],
+        processedLogs,
+        hints.length > 0 ? hints : [processedLogs.split(/\r?\n/).slice(-5).join("\n")],
       );
       if (llm !== null) {
         summary = llm;

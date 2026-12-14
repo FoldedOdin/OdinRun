@@ -1,6 +1,6 @@
 # Welcome to the OdinRun Wiki
 
-**OdinRun** is a self-hosted, container-native CI/CD runtime built for high visibility, automated failure diagnosis, and intelligent pipeline remediation.
+**OdinRun** is a self-hosted, container-native, CLI-first CI/CD runtime built for isolated execution, Prometheus observability, automated failure diagnosis, and intelligent pipeline remediation.
 
 ---
 
@@ -8,21 +8,21 @@
 
 | Section | Description |
 |---|---|
-| 📖 **[Getting Started](Getting-Started)** | Installation, Setup Wizard, and Docker Compose modes |
-| 📝 **[Pipeline Schema](Pipeline-Schema)** | `.odinrun.yml` and `.pipelineos.yml` YAML syntax reference |
-| 🏗️ **[Architecture & Design](Architecture-&-Design)** | Core components: API, Runner Fleet, Telemetry, and Adapters |
-| 🔗 **[GitHub Integration](GitHub-Integration)** | Configuring Webhooks, PATs, and GitHub App credentials |
-| 🤖 **[AI & Auto-Remediation](AI-&-Auto-Remediation)** | Setting up Ollama / OpenAI failure diagnosis and auto-retry rules |
-| 🛠️ **[CLI Reference](CLI-Reference)** | Usage guide for `./odinrun` (`start`, `advanced`, `stop`, `doctor`) |
+| 📖 **[Getting Started](Getting-Started)** | Installation, CLI onboarding, and Simple vs. Advanced Compose modes |
+| 📝 **[Pipeline Schema](Pipeline-Schema)** | `.odinrun.yml` / `.pipelineos.yml` syntax, caches, artifacts, and validation |
+| 🏗️ **[Architecture & Design](Architecture-&-Design)** | Core services, socket proxy isolation, event bus, Prometheus `/metrics`, and adapters |
+| 🔗 **[GitHub Integration](GitHub-Integration)** | Configuring Webhooks, PATs, deploy keys, and GitHub App credentials |
+| 🤖 **[AI & Auto-Remediation](AI-&-Auto-Remediation)** | Log preprocessing, Ollama / OpenAI diagnosis, and CLI auto-retry rules |
+| 🛠️ **[CLI Reference](CLI-Reference)** | Complete command reference for `pos` and `./odinrun` |
 | ❓ **[Troubleshooting & FAQs](Troubleshooting-&-FAQs)** | Common issues, health checks, and debugging tips |
 
 ---
 
 ## ✨ Key Features at a Glance
 
-* **Container-Native Execution**: Run every stage in isolated Docker containers with live streaming stdout/stderr logs.
-* **Dual Pipeline Config Support**: Native support for `.odinrun.yml` with backward compatibility for `.pipelineos.yml`.
-* **Real-Time Telemetry**: Live CPU & Memory utilization metrics pushed directly via WebSockets to a modern React dashboard.
-* **AI Failure Diagnoses**: Automated root cause analysis using local **Ollama** models or **OpenAI**.
-* **Self-Healing Rule Engine**: Define automated remediation rules for pattern-matched pipeline failures.
-* **Flexible Storage Adapters**: Works out-of-the-box with **SQLite & In-Memory Queues** (Simple Mode) or scales to **MongoDB & Redis** (Advanced Mode).
+* **Headless CLI-First Control Plane**: Manage pipelines, secrets, runs, live logs, metrics, and remediation rules directly via `pos` / `./odinrun`.
+* **Socket-Proxy Container Isolation**: Runner communicates with Docker via `tecnativa/docker-socket-proxy` (`DOCKER_HOST=tcp://docker-proxy:2375`) with bind-mount path validation, `CapDrop: ALL`, and `no-new-privileges`.
+* **Resilient Simple & Advanced Modes**: Simple Mode persists runs in SQLite with a durable `webhook_jobs` queue and startup orphan container reconciliation; Advanced Mode scales with MongoDB, Redis/BullMQ, and Jaeger.
+* **Event Bus Enrichment & Prometheus**: Enriched domain events feed `PrometheusSink` and `GET /metrics` (inspectable via `pos metrics`).
+* **Resumable Live Log Streaming**: Offset-indexed log ring buffer (`?fromOffset=` / `Last-Event-ID`) with automatic secret redaction before persistence and streaming.
+* **AI Failure Diagnosis & Auto-Remediation**: Preprocesses logs (ANSI stripping + `Error:`/`FATAL` extraction + ~150-line tail) before querying local **Ollama** or **OpenAI**.

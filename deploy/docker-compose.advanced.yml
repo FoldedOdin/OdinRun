@@ -24,6 +24,36 @@ services:
       timeout: 3s
       retries: 10
 
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:0.3.0
+    restart: unless-stopped
+    environment:
+      - CONTAINERS=1
+      - IMAGES=1
+      - NETWORKS=1
+      - VOLUMES=1
+      - POST=1
+      - DELETE=1
+      - INFO=1
+      - PING=1
+      - EVENTS=1
+      - EXEC=0
+      - AUTH=0
+      - SECRETS=0
+      - SWARM=0
+      - SYSTEM=0
+      - SERVICES=0
+      - TASKS=0
+      - NODES=0
+      - PLUGINS=0
+      - BUILD=0
+      - COMMIT=0
+      - CONFIGS=0
+      - DISTRIBUTION=0
+      - SESSION=0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
   api:
     restart: unless-stopped
     build:
@@ -41,6 +71,7 @@ services:
         condition: service_healthy
     volumes:
       - ./api:/app:z
+      - ./shared:/shared:ro
       - /app/node_modules
       - pipeline_data:/data
     extra_hosts:
@@ -54,17 +85,14 @@ services:
     env_file: ./deploy/.env
     depends_on:
       - api
+      - docker-proxy
     environment:
-      - SSH_AUTH_SOCK=/run/user/1000/ssh-agent.socket
-    security_opt:
-      - label:disable
+      - DOCKER_HOST=tcp://docker-proxy:2375
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
       - /tmp/pipelineos-workspaces:/tmp/pipelineos-workspaces:z
       - ./runner:/app:z
+      - ./shared:/shared:ro
       - /app/node_modules
-      - /run/user/1000/ssh-agent.socket:/run/user/1000/ssh-agent.socket:z
-      - /home/foldedodin/Storage/Projects/Freelance:/freelance:z
     extra_hosts:
       - "host.docker.internal:host-gateway"
 

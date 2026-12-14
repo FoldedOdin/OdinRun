@@ -4,10 +4,14 @@
  * All HTTP communication between the Runner and the Control Plane API.
  * Nothing in this module knows about Docker or pipeline execution details.
  */
-import { execSync } from "node:child_process";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import type { Logger } from "pino";
+
+const execFileAsync = promisify(execFile);
 import type { RunnerDomainEvent } from "./events.js";
 import { getRunnerLabels, getRunnerCapabilities } from "./config.js";
 
@@ -416,6 +420,33 @@ export async function recordRuleOutcome(
 // Artifacts and cache
 // ---------------------------------------------------------------------------
 
+export async function resolveArtifactGlobs(
+  workspacePath: string,
+  patterns: string[],
+): Promise<string[]> {
+  const root = path.resolve(workspacePath);
+  const matched = new Set<string>();
+
+  for (const rawPattern of patterns) {
+    const pattern = rawPattern.trim();
+    if (!pattern || pattern.startsWith("/") || pattern.includes("..")) {
+      continue;
+    }
+    for await (const entry of fs.glob(pattern, { cwd: root })) {
+      const resolved = path.resolve(root, entry);
+      if (resolved === root || !resolved.startsWith(`${root}${path.sep}`)) {
+        continue;
+      }
+      const stat = await fs.stat(resolved).catch(() => null);
+      if (stat && (stat.isFile() || stat.isDirectory())) {
+        matched.add(path.relative(root, resolved));
+      }
+    }
+  }
+
+  return Array.from(matched).sort();
+}
+
 export async function uploadArtifacts(
   runId: string,
   stageName: string,
@@ -425,9 +456,14 @@ export async function uploadArtifacts(
 ): Promise<void> {
   if (artifacts.length === 0) return;
   try {
-    const tarPath = path.join("/tmp", `${runId}_${stageName}_artifacts.tar.gz`);
-    const paths = artifacts.map((p) => `"${p}"`).join(" ");
-    execSync(`tar -czf ${tarPath} -C ${workspacePath} ${paths}`, { stdio: "ignore" });
+    const matchedFiles = await resolveArtifactGlobs(workspacePath, artifacts);
+    if (matchedFiles.length === 0) {
+      logger.debug({ runId, stageName, artifacts }, "no files matched artifact globs");
+      return;
+    }
+
+    const tarPath = path.join(os.tmpdir(), `${runId}_${stageName}_artifacts.tar.gz`);
+    await execFileAsync("tar", ["-czf", tarPath, "-C", workspacePath, ...matchedFiles]);
 
     const buf = await fs.readFile(tarPath);
     const fileName = "artifacts.tar.gz";
@@ -456,12 +492,13 @@ export async function uploadCache(
 ): Promise<void> {
   if (paths.length === 0) return;
   try {
-    const tarPath = path.join("/tmp", `cache_${key}.tar.gz`);
-    const pStr = paths.map((p) => `"${p}"`).join(" ");
-    execSync(`tar -czf ${tarPath} -C ${workspacePath} ${pStr}`, { stdio: "ignore" });
+    const safePaths = paths.filter((p) => p && !p.startsWith("/") && !p.includes(".."));
+    if (safePaths.length === 0) return;
+    const tarPath = path.join(os.tmpdir(), `cache_${key.replace(/[^a-zA-Z0-9_.-]/g, "_")}.tar.gz`);
+    await execFileAsync("tar", ["-czf", tarPath, "-C", workspacePath, ...safePaths]);
 
     const buf = await fs.readFile(tarPath);
-    const res = await apiFetch(`/internal/cache/${key}`, {
+    const res = await apiFetch(`/internal/cache/${encodeURIComponent(key)}`, {
       method: "POST",
       headers: { "content-type": "application/gzip" },
       body: buf,
@@ -481,7 +518,7 @@ export async function downloadCache(
   logger: Logger,
 ): Promise<void> {
   try {
-    const res = await apiFetch(`/internal/cache/${key}`, { method: "GET" });
+    const res = await apiFetch(`/internal/cache/${encodeURIComponent(key)}`, { method: "GET" });
     if (res.status === 404) return;
     if (!res.ok) {
       logger.warn({ status: res.status, body: await res.text() }, "failed to download cache");
@@ -489,9 +526,9 @@ export async function downloadCache(
     }
 
     const buf = await res.arrayBuffer();
-    const tarPath = path.join("/tmp", `dl_cache_${key}.tar.gz`);
+    const tarPath = path.join(os.tmpdir(), `dl_cache_${key.replace(/[^a-zA-Z0-9_.-]/g, "_")}.tar.gz`);
     await fs.writeFile(tarPath, Buffer.from(buf));
-    execSync(`tar -xzf ${tarPath} -C ${workspacePath}`, { stdio: "ignore" });
+    await execFileAsync("tar", ["-xzf", tarPath, "-C", workspacePath]);
     await fs.unlink(tarPath).catch(() => undefined);
   } catch (err) {
     logger.warn({ err }, "failed to download/extract cache");

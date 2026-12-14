@@ -67,6 +67,7 @@ async function runPipeline(
   pipelineId: string | null,
   workspacePath: string | null,
   secrets: Record<string, string>,
+  branch?: string,
 ): Promise<void> {
   const order = resolveStageOrder(pipeline.stages);
   const byName = new Map<string, PipelineStage>(pipeline.stages.map((s) => [s.name, s]));
@@ -74,7 +75,7 @@ async function runPipeline(
   for (const stageName of order) {
     const stage = byName.get(stageName);
     if (!stage) continue;
-    await runStage(logger, runId, stage, rules, pipelineId, workspacePath, secrets);
+    await runStage(logger, runId, stage, rules, pipelineId, workspacePath, secrets, branch);
   }
 }
 
@@ -140,7 +141,8 @@ export async function executeQueuedRun(logger: Logger): Promise<void> {
       }
     }
 
-    await runPipeline(runLogger, runId, pipeline, rules, pipelineId, workspacePath, secrets);
+    const branch = typeof claimed.branch === "string" ? claimed.branch : undefined;
+    await runPipeline(runLogger, runId, pipeline, rules, pipelineId, workspacePath, secrets, branch);
     await setRunStatus(runId, "success");
     success = true;
     eventBus.publish({

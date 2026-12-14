@@ -239,5 +239,85 @@ describe("container-runner: runContainer", () => {
     expect((hostConfig?.Binds as string[])?.some((b: string) => b.includes("/workspace"))).toBe(
       true,
     );
+    expect(createArgs?.Labels).toMatchObject({
+      "odinrun.managed": "true",
+      "odinrun.job_id": "test-run",
+      "odinrun.stage": "ls-test",
+      "odinrun.runner_id": "test-runner",
+    });
+    expect(hostConfig?.SecurityOpt).toEqual(["no-new-privileges:true"]);
+    expect(hostConfig?.CapDrop).toEqual(["ALL"]);
+  });
+
+  it("blocks sensitive host bind mounts and allows named cache volumes", async () => {
+    const { validateBindMounts, reconcileOrphanedContainers } = await import(
+      "./container-runner.js"
+    );
+
+    expect(() => validateBindMounts(["/etc/passwd:/etc/passwd"], ["/tmp"])).toThrow(/Blocked/);
+    expect(() =>
+      validateBindMounts(["/var/run/docker.sock:/var/run/docker.sock"], ["/tmp"]),
+    ).toThrow(/Blocked/);
+    expect(() => validateBindMounts(["/home/user/.ssh:/root/.ssh"], ["/tmp"])).toThrow(/Blocked/);
+    expect(() => validateBindMounts(["/opt/other:/workspace"], ["/tmp"])).toThrow(
+      /outside allowed workspace roots/,
+    );
+    expect(() =>
+      validateBindMounts(["odinrun-cache-abc123:/workspace/node_modules"], ["/tmp"]),
+    ).not.toThrow();
+
+    expect(typeof reconcileOrphanedContainers).toBe("function");
+  });
+
+  it("reconciles orphaned managed containers on startup", async () => {
+    const stopMock = vi.fn().mockResolvedValue(undefined);
+    const removeMock = vi.fn().mockResolvedValue(undefined);
+    const mockDocker = {
+      listContainers: vi.fn().mockResolvedValue([
+        {
+          Id: "orphan-1",
+          State: "running",
+          Labels: {
+            "odinrun.managed": "true",
+            "odinrun.job_id": "run-old",
+            "odinrun.stage": "test",
+            "odinrun.runner_id": "test-runner",
+          },
+        },
+        {
+          Id: "other-runner-container",
+          State: "running",
+          Labels: {
+            "odinrun.managed": "true",
+            "odinrun.job_id": "run-other",
+            "odinrun.runner_id": "different-runner",
+          },
+        },
+      ]),
+      getContainer: vi.fn().mockReturnValue({ stop: stopMock, remove: removeMock }),
+    };
+
+    vi.doMock("./docker.js", () => ({ createDockerClient: () => mockDocker }));
+    vi.doMock("./config.js", () => ({
+      getContainerMemoryLimitBytes: () => null,
+      getContainerNanoCpus: () => null,
+      getRunnerId: () => "test-runner",
+      getRunnerWorkspaceRoot: () => "/tmp",
+      getRetainWorkspaceOnFailure: () => false,
+      getDefaultTimeoutMs: () => null,
+    }));
+
+    const { reconcileOrphanedContainers } = await import("./container-runner.js");
+    const cleaned = await reconcileOrphanedContainers({
+      info: vi.fn(),
+      warn: vi.fn(),
+      debug: vi.fn(),
+      error: vi.fn(),
+    } as never);
+
+    expect(cleaned).toBe(1);
+    expect(mockDocker.getContainer).toHaveBeenCalledWith("orphan-1");
+    expect(stopMock).toHaveBeenCalledOnce();
+    expect(removeMock).toHaveBeenCalledWith({ force: true });
   });
 });

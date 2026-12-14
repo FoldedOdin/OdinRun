@@ -1,6 +1,8 @@
+import crypto from "node:crypto";
 import { Queue, Worker } from "bullmq";
 import type { ConnectionOptions } from "bullmq";
 import type { Logger } from "pino";
+import { container } from "../bootstrap/index.js";
 import { processGithubWebhookEvent } from "./webhookService.js";
 
 type GithubEventName = "push" | "pull_request";
@@ -18,6 +20,18 @@ export interface IJobQueue {
     handler: (job: GithubWebhookJob) => Promise<void>,
   ): { stop: () => Promise<void> };
   close(): Promise<void>;
+}
+
+export interface SqliteStatementLike {
+  run(...params: unknown[]): { changes: number };
+  get(...params: unknown[]): unknown;
+  all(...params: unknown[]): unknown[];
+}
+
+export interface SqliteDatabaseLike {
+  open?: boolean;
+  exec(sql: string): unknown;
+  prepare(sql: string): SqliteStatementLike;
 }
 
 export const githubWebhookQueueName = "github-webhooks";
@@ -106,7 +120,213 @@ class RedisJobQueue implements IJobQueue {
   }
 }
 
-class InMemoryJobQueue implements IJobQueue {
+interface SqliteJobRow {
+  id: string;
+  event: GithubEventName;
+  delivery_id: string | null;
+  payload_json: string;
+  status: "pending" | "running" | "completed" | "failed" | "orphaned";
+  attempts: number;
+  max_attempts: number;
+}
+
+export class SqliteJobQueue implements IJobQueue {
+  private pollTimer?: NodeJS.Timeout;
+  private isProcessing = false;
+  private isStopped = false;
+  private handler?: (job: GithubWebhookJob) => Promise<void>;
+  private logger?: Logger;
+
+  constructor(
+    private readonly db: SqliteDatabaseLike,
+    private readonly pollIntervalMs = 250,
+  ) {
+    this.ensureTable();
+  }
+
+  private ensureTable(): void {
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS webhook_jobs (
+        id TEXT PRIMARY KEY,
+        event TEXT NOT NULL,
+        delivery_id TEXT,
+        payload_json TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('pending', 'running', 'completed', 'failed', 'orphaned')) DEFAULT 'pending',
+        attempts INTEGER NOT NULL DEFAULT 0,
+        max_attempts INTEGER NOT NULL DEFAULT 3,
+        last_error TEXT,
+        locked_at TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_webhook_jobs_status_created
+        ON webhook_jobs (status, created_at);
+    `);
+  }
+
+  /**
+   * Transitions any jobs left in `running` from a prior crash to `orphaned`,
+   * then re-queues retryable ones as `pending` or marks exhausted ones `failed`.
+   */
+  public recoverOrphanedJobs(logger?: Logger): { requeued: number; failed: number } {
+    const now = new Date().toISOString();
+    const orphanedRes = this.db
+      .prepare(`UPDATE webhook_jobs SET status = 'orphaned', updated_at = ? WHERE status = 'running'`)
+      .run(now);
+
+    if (orphanedRes.changes === 0) {
+      return { requeued: 0, failed: 0 };
+    }
+
+    const requeuedRes = this.db
+      .prepare(
+        `UPDATE webhook_jobs
+         SET status = 'pending', locked_at = NULL, updated_at = ?
+         WHERE status = 'orphaned' AND attempts < max_attempts`,
+      )
+      .run(now);
+
+    const failedRes = this.db
+      .prepare(
+        `UPDATE webhook_jobs
+         SET status = 'failed', last_error = COALESCE(last_error, 'orphaned after crash; max attempts exceeded'), updated_at = ?
+         WHERE status = 'orphaned' AND attempts >= max_attempts`,
+      )
+      .run(now);
+
+    logger?.warn(
+      { requeued: requeuedRes.changes, failed: failedRes.changes },
+      "recovered orphaned SQLite webhook jobs on startup",
+    );
+
+    return { requeued: requeuedRes.changes, failed: failedRes.changes };
+  }
+
+  async enqueue(job: GithubWebhookJob): Promise<void> {
+    const now = new Date().toISOString();
+    const id =
+      job.deliveryId && job.deliveryId.trim() !== ""
+        ? `wh_${job.deliveryId.trim()}`
+        : `wh_${crypto.randomUUID()}`;
+
+    this.db
+      .prepare(
+        `INSERT OR IGNORE INTO webhook_jobs
+         (id, event, delivery_id, payload_json, status, attempts, max_attempts, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'pending', 0, 3, ?, ?)`,
+      )
+      .run(id, job.event, job.deliveryId ?? null, JSON.stringify(job.body ?? {}), now, now);
+
+    if (!this.isStopped && this.handler) {
+      void this.processNext();
+    }
+  }
+
+  consume(
+    logger: Logger,
+    handler: (job: GithubWebhookJob) => Promise<void>,
+  ): { stop: () => Promise<void> } {
+    this.handler = handler;
+    this.logger = logger;
+    this.isStopped = false;
+
+    this.recoverOrphanedJobs(logger);
+    logger.info("github webhook worker started (SQLite)");
+
+    void this.processNext();
+    this.pollTimer = setInterval(() => {
+      void this.processNext();
+    }, this.pollIntervalMs);
+
+    return {
+      stop: async () => {
+        await this.close();
+      },
+    };
+  }
+
+  public async processNext(): Promise<boolean> {
+    if (this.isProcessing || this.isStopped || !this.handler) return false;
+    this.isProcessing = true;
+
+    try {
+      const claimed = this.claimNextPendingJob();
+      if (!claimed) return false;
+
+      try {
+        const body: unknown = JSON.parse(claimed.payload_json);
+        await this.handler({
+          event: claimed.event,
+          deliveryId: claimed.delivery_id ?? undefined,
+          body,
+        });
+        const now = new Date().toISOString();
+        this.db
+          .prepare(
+            `UPDATE webhook_jobs SET status = 'completed', locked_at = NULL, updated_at = ? WHERE id = ?`,
+          )
+          .run(now, claimed.id);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        const now = new Date().toISOString();
+        const nextStatus = claimed.attempts >= claimed.max_attempts ? "failed" : "pending";
+        this.db
+          .prepare(
+            `UPDATE webhook_jobs SET status = ?, last_error = ?, locked_at = NULL, updated_at = ? WHERE id = ?`,
+          )
+          .run(nextStatus, message, now, claimed.id);
+        this.logger?.warn(
+          { err, jobId: claimed.id, deliveryId: claimed.delivery_id, nextStatus },
+          "sqlite webhook job failed",
+        );
+      }
+
+      return true;
+    } finally {
+      this.isProcessing = false;
+    }
+  }
+
+  private claimNextPendingJob(): SqliteJobRow | null {
+    const candidate = this.db
+      .prepare(
+        `SELECT id, event, delivery_id, payload_json, status, attempts, max_attempts
+         FROM webhook_jobs
+         WHERE status = 'pending'
+         ORDER BY created_at ASC
+         LIMIT 1`,
+      )
+      .get() as SqliteJobRow | undefined;
+
+    if (!candidate) return null;
+
+    const now = new Date().toISOString();
+    const res = this.db
+      .prepare(
+        `UPDATE webhook_jobs
+         SET status = 'running', attempts = attempts + 1, locked_at = ?, updated_at = ?
+         WHERE id = ? AND status = 'pending'`,
+      )
+      .run(now, now, candidate.id);
+
+    if (res.changes === 0) return null;
+    return {
+      ...candidate,
+      status: "running",
+      attempts: candidate.attempts + 1,
+    };
+  }
+
+  async close(): Promise<void> {
+    this.isStopped = true;
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = undefined;
+    }
+  }
+}
+
+export class InMemoryJobQueue implements IJobQueue {
   private jobs: GithubWebhookJob[] = [];
   private isProcessing = false;
   private handler?: (job: GithubWebhookJob) => Promise<void>;
@@ -161,6 +381,17 @@ class InMemoryJobQueue implements IJobQueue {
 
 let queueInstance: IJobQueue | undefined;
 
+function tryGetSqliteDb(): SqliteDatabaseLike | null {
+  const persistence = container.persistence as { getRawDatabase?: () => unknown };
+  if (typeof persistence.getRawDatabase === "function") {
+    const raw = persistence.getRawDatabase() as SqliteDatabaseLike | null;
+    if (raw && raw.open !== false) {
+      return raw;
+    }
+  }
+  return null;
+}
+
 function getQueueInstance(logger?: Logger): IJobQueue {
   if (!queueInstance) {
     const redisUrl = process.env.REDIS_URL;
@@ -168,8 +399,14 @@ function getQueueInstance(logger?: Logger): IJobQueue {
       queueInstance = new RedisJobQueue(redisUrl);
       logger?.info("Using RedisJobQueue for github webhooks");
     } else {
-      queueInstance = new InMemoryJobQueue();
-      logger?.warn("REDIS_URL not provided. Using InMemoryJobQueue. Jobs will be lost on restart.");
+      const sqliteDb = tryGetSqliteDb();
+      if (sqliteDb) {
+        queueInstance = new SqliteJobQueue(sqliteDb);
+        logger?.info("Using durable SqliteJobQueue for github webhooks");
+      } else {
+        queueInstance = new InMemoryJobQueue();
+        logger?.warn("SQLite/Redis unavailable. Using InMemoryJobQueue. Jobs will be lost on restart.");
+      }
     }
   }
   return queueInstance;

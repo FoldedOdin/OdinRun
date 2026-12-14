@@ -25,7 +25,36 @@ import {
 import { runContainer, StageTimeoutError } from "./container-runner.js";
 import { getDefaultTimeoutMs, getRunnerId } from "./config.js";
 import { eventBus } from "./InProcessEventBus.js";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+
+export function buildCacheVolumeBinds(
+  pipelineId: string | null,
+  branch: string | undefined,
+  cache: PipelineStage["cache"],
+): string[] {
+  if (!cache || process.env.PERSISTENT_CACHE_VOLUMES === "false") return [];
+
+  if (cache.volume) {
+    const safeVolume = cache.volume.replace(/[^a-zA-Z0-9_.-]/g, "-");
+    const target = cache.mountPath ?? cache.paths[0];
+    if (!target) return [];
+    const containerTarget = target.startsWith("/") ? target : `/workspace/${target.replace(/^\.\//, "")}`;
+    return [`${safeVolume}:${containerTarget}`];
+  }
+
+  if (!pipelineId || cache.paths.length === 0) return [];
+  const branchKey = branch && branch.trim() !== "" ? branch.trim() : "default";
+
+  return cache.paths.map((p) => {
+    const hash = createHash("sha256")
+      .update(`${pipelineId}:${branchKey}:${cache.key}:${p}`)
+      .digest("hex")
+      .slice(0, 20);
+    const volName = `odinrun-cache-${hash}`;
+    const containerTarget = p.startsWith("/") ? p : `/workspace/${p.replace(/^\.\//, "")}`;
+    return `${volName}:${containerTarget}`;
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -83,12 +112,14 @@ export async function runStage(
   _pipelineId: string | null,
   workspacePath: string | null,
   secrets: Record<string, string>,
+  branch?: string,
 ): Promise<void> {
   const stageName = stage.name;
   const image = stage.image;
   const cmd = ["sh", "-lc", stage.run];
   const command = `sh -lc ${JSON.stringify(stage.run)}`;
   const scrub = buildScrubber(secrets);
+  const cacheBinds = workspacePath ? buildCacheVolumeBinds(_pipelineId, branch, stage.cache) : [];
 
   publishTimeline(runId, stageName, "Queued");
 
@@ -131,7 +162,7 @@ export async function runStage(
       );
     }
 
-    if (attempt === 1 && workspacePath && stage.cache) {
+    if (attempt === 1 && workspacePath && stage.cache && cacheBinds.length === 0) {
       publishTimeline(runId, stageName, "Preparing");
       await downloadCache(stage.cache.key, workspacePath, logger);
     }
@@ -177,6 +208,7 @@ export async function runStage(
         stageName,
         timeoutMs,
         runId,
+        ...(cacheBinds.length > 0 ? { cacheBinds } : {}),
       });
     } catch (err) {
       if (err instanceof StageTimeoutError) {
@@ -255,7 +287,7 @@ export async function runStage(
             });
           }
         }
-        if (stage.cache && stage.cache.paths.length > 0) {
+        if (stage.cache && stage.cache.paths.length > 0 && cacheBinds.length === 0) {
           await uploadCache(stage.cache.key, stage.cache.paths, workspacePath, logger);
         }
       }

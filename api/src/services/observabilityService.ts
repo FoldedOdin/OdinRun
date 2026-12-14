@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { EventEmitter } from "node:events";
+import { RunLogRingBuffer, type BufferedLogEntry } from "./logRingBuffer.js";
 import { prometheusSink } from "./prometheusSink.js";
 
 export type EventSeverity = "debug" | "info" | "warn" | "error";
@@ -155,6 +156,7 @@ export class ObservabilityService {
   private readonly sinks = new Map<string, IObservabilitySink>();
   private readonly seenEventIds = new Set<string>();
   private readonly runContextCache = new Map<string, CachedRunContext>();
+  private readonly logBuffer: RunLogRingBuffer;
   private readonly maxDeduplicationEntries: number;
   private readonly maxRunContextEntries: number;
   private readonly environment: string;
@@ -170,6 +172,12 @@ export class ObservabilityService {
     this.maxRunContextEntries = options.maxRunContextEntries ?? 5_000;
     this.environment = options.environment ?? process.env.NODE_ENV ?? "development";
     this.serviceName = options.serviceName ?? "odinrun-api";
+    const persistDir =
+      process.env.LOG_STREAM_BUFFER_DIR?.trim() ||
+      (this.environment !== "test" && process.env.DATA_DIR
+        ? `${process.env.DATA_DIR}/log-stream`
+        : undefined);
+    this.logBuffer = new RunLogRingBuffer({ persistDir });
   }
 
   public registerEnricher(enricher: EventEnricher): () => void {
@@ -208,6 +216,7 @@ export class ObservabilityService {
   public clear(options: { clearSinks?: boolean; clearEnrichers?: boolean } = {}): void {
     this.seenEventIds.clear();
     this.runContextCache.clear();
+    this.logBuffer.clear();
     this.ingestedCount = 0;
     this.deduplicatedCount = 0;
     this.sinkErrorCount = 0;
@@ -217,6 +226,14 @@ export class ObservabilityService {
     if (options.clearEnrichers) {
       this.enrichers.length = 0;
     }
+  }
+
+  public getBufferedLogsSince(runId: string, fromOffset: number): BufferedLogEntry[] {
+    return this.logBuffer.getSince(runId, fromOffset);
+  }
+
+  public getLogOffset(runId: string): number {
+    return this.logBuffer.getCurrentOffset(runId);
   }
 
   public ingest(rawEvent: unknown): EnrichedObservabilityEvent | null {
@@ -233,8 +250,31 @@ export class ObservabilityService {
       this.rememberEventId(explicitId);
     }
 
-    const enriched = this.enrichEvent(rawEvent, type, explicitId);
+    let enriched = this.enrichEvent(rawEvent, type, explicitId);
     this.ingestedCount += 1;
+
+    if (
+      enriched.meta.runId &&
+      (enriched.type === "LogChunkReceived" || enriched.type === "log")
+    ) {
+      const chunkText =
+        typeof enriched.payload.chunk === "string"
+          ? enriched.payload.chunk
+          : typeof enriched.chunk === "string"
+            ? enriched.chunk
+            : "";
+      const buffered = this.logBuffer.append(enriched.meta.runId, enriched, chunkText);
+      enriched = {
+        ...enriched,
+        offset: buffered.offset,
+        nextOffset: buffered.nextOffset,
+        payload: {
+          ...enriched.payload,
+          offset: buffered.offset,
+          nextOffset: buffered.nextOffset,
+        },
+      };
+    }
 
     this.emitter.emit(enriched.type, enriched);
     this.emitter.emit("*", enriched);

@@ -2,13 +2,9 @@ import { Readable } from "node:stream";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { PipelineClient, type RunStreamEvent } from "./client.js";
 
-// Mock the node-fetch module
+// Mock native global fetch
 const fetchMock = vi.fn();
-vi.mock("node-fetch", () => {
-  return {
-    default: (...args: any[]) => fetchMock(...args),
-  };
-});
+vi.stubGlobal("fetch", fetchMock);
 
 describe("PipelineClient", () => {
   let client: PipelineClient;

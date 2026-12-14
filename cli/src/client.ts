@@ -1,5 +1,3 @@
-import fetch, { type Response } from "node-fetch";
-
 export interface RunStreamEvent {
   type: string;
   runId?: string;
@@ -87,7 +85,7 @@ export class PipelineClient {
     const res = await fetch(url, {
       method,
       headers,
-      signal: signal as any,
+      signal,
     });
 
     if (!res.ok) {
@@ -217,10 +215,15 @@ export class PipelineClient {
     runId: string,
     onEvent: (event: RunStreamEvent) => void,
     signal?: AbortSignal,
+    fromOffset?: number,
   ): Promise<void> {
+    const query =
+      typeof fromOffset === "number" && Number.isFinite(fromOffset) && fromOffset >= 0
+        ? `?fromOffset=${Math.floor(fromOffset)}`
+        : "";
     const res = await this.requestRaw(
       "GET",
-      `/api/runs/${encodeURIComponent(runId)}/stream`,
+      `/api/runs/${encodeURIComponent(runId)}/stream${query}`,
       { Accept: "text/event-stream" },
       signal,
     );
@@ -255,8 +258,8 @@ export class PipelineClient {
       }
     };
 
-    for await (const chunk of res.body as AsyncIterable<Buffer | string>) {
-      buffer += typeof chunk === "string" ? chunk : chunk.toString("utf-8");
+    for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array | Buffer | string>) {
+      buffer += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf-8");
       processBuffer(false);
     }
     if (buffer.trim().length > 0) {

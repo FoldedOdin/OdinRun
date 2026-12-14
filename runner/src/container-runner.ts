@@ -10,10 +10,16 @@
  *    that calls `container.stop()` before throwing `StageTimeoutError`.
  *  - Exposes the active container handle so the caller can kill it on SIGTERM.
  */
+import path from "node:path";
 import { PassThrough } from "node:stream";
 import type { Logger } from "pino";
 import { createDockerClient } from "./docker.js";
-import { getContainerMemoryLimitBytes, getContainerNanoCpus, getRunnerId } from "./config.js";
+import {
+  getContainerMemoryLimitBytes,
+  getContainerNanoCpus,
+  getRunnerId,
+  getRunnerWorkspaceRoot,
+} from "./config.js";
 import { eventBus } from "./InProcessEventBus.js";
 import { randomUUID } from "node:crypto";
 
@@ -47,6 +53,8 @@ export interface ContainerRunInput {
   timeoutMs: number | null;
   /** Run ID to tag events with */
   runId: string;
+  /** Optional named Docker cache volume binds (e.g. "odinrun-cache-abc:/workspace/node_modules") */
+  cacheBinds?: string[];
 }
 
 export interface ContainerResult {
@@ -145,9 +153,9 @@ function computeBlockIo(sample: unknown): { read: number; write: number } {
   for (const item of ioServiceBytes) {
     if (typeof item !== "object" || item === null) continue;
     const stat = item as { op?: string; value?: number };
-    if (stat.op && stat.op.toLowerCase() === "read" && typeof stat.value === "number") {
+    if (stat.op?.toLowerCase() === "read" && typeof stat.value === "number") {
       read += stat.value;
-    } else if (stat.op && stat.op.toLowerCase() === "write" && typeof stat.value === "number") {
+    } else if (stat.op?.toLowerCase() === "write" && typeof stat.value === "number") {
       write += stat.value;
     }
   }
@@ -242,6 +250,131 @@ export async function killAllActiveContainers(logger: Logger): Promise<void> {
   );
 }
 
+const BLOCKED_HOST_PREFIXES = [
+  "/etc",
+  "/root",
+  "/var/run/docker.sock",
+  "/var/lib/docker",
+  "/proc",
+  "/sys",
+  "/dev",
+  "/boot",
+  "/usr",
+  "/bin",
+  "/sbin",
+  "/run/secrets",
+  "/run/user",
+];
+
+/**
+ * Validates Docker bind specs before passing to createContainer.
+ * Named volumes (no leading slash) are permitted; host path binds must not
+ * target sensitive system/credential paths and must stay within allowedRoots.
+ */
+export function validateBindMounts(binds: string[], allowedRoots: string[]): void {
+  const normalizedRoots = allowedRoots.map((r) => path.resolve(r));
+
+  for (const spec of binds) {
+    const firstColon = spec.indexOf(":");
+    const source = (firstColon >= 0 ? spec.slice(0, firstColon) : spec).trim();
+    if (!source) {
+      throw new Error(`Invalid bind mount specification: "${spec}"`);
+    }
+
+    // Named Docker volumes do not start with '/' or '.'
+    if (!source.startsWith("/") && !source.startsWith(".")) {
+      if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(source)) {
+        throw new Error(`Invalid Docker volume name in bind mount: "${source}"`);
+      }
+      continue;
+    }
+
+    const resolved = path.resolve(source);
+    if (resolved.includes("/.ssh") || resolved.endsWith("/.ssh")) {
+      throw new Error(`Blocked sensitive host bind mount: "${resolved}"`);
+    }
+    for (const blocked of BLOCKED_HOST_PREFIXES) {
+      if (resolved === blocked || resolved.startsWith(`${blocked}/`)) {
+        throw new Error(`Blocked sensitive host bind mount: "${resolved}"`);
+      }
+    }
+
+    if (normalizedRoots.length > 0) {
+      const withinAllowed = normalizedRoots.some(
+        (root) => resolved === root || resolved.startsWith(`${root}/`),
+      );
+      if (!withinAllowed) {
+        throw new Error(
+          `Host bind mount "${resolved}" is outside allowed workspace roots (${normalizedRoots.join(", ")})`,
+        );
+      }
+    }
+  }
+}
+
+export async function ensureCacheVolume(
+  docker: ReturnType<typeof createDockerClient>,
+  volumeName: string,
+  logger: Logger,
+): Promise<void> {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(volumeName)) {
+    throw new Error(`Invalid cache volume name: "${volumeName}"`);
+  }
+  try {
+    await docker.createVolume({
+      Name: volumeName,
+      Labels: { "odinrun.managed": "true", "odinrun.type": "cache" },
+    });
+  } catch (err) {
+    logger.debug({ err, volumeName }, "cache volume ensure skipped or already exists");
+  }
+}
+
+export async function reconcileOrphanedContainers(logger: Logger): Promise<number> {
+  const docker = createDockerClient();
+  const runnerId = getRunnerId();
+  let cleaned = 0;
+
+  try {
+    const containers = await docker.listContainers({
+      all: true,
+      filters: { label: ["odinrun.managed=true"] },
+    });
+
+    for (const info of containers) {
+      const labels = info.Labels ?? {};
+      if (labels["odinrun.runner_id"] && labels["odinrun.runner_id"] !== runnerId) {
+        continue;
+      }
+
+      const container = docker.getContainer(info.Id);
+      const runId = labels["odinrun.job_id"] ?? "unknown";
+      const stageName = labels["odinrun.stage"] ?? "unknown";
+
+      try {
+        if (info.State === "running") {
+          await container.stop({ t: 5 }).catch(() => undefined);
+        }
+        await container.remove({ force: true });
+        cleaned += 1;
+        logger.warn(
+          { containerId: info.Id, runId, stageName },
+          "cleaned orphaned managed container on startup",
+        );
+      } catch (err) {
+        logger.warn(
+          { err, containerId: info.Id, runId, stageName },
+          "failed to clean orphaned managed container",
+        );
+      }
+    }
+  } catch (err) {
+    logger.debug({ err }, "orphan container reconciliation skipped (docker unavailable)");
+  }
+
+  return cleaned;
+}
+
 // ---------------------------------------------------------------------------
 // Main container execution
 // ---------------------------------------------------------------------------
@@ -252,11 +385,36 @@ export async function runContainer(input: ContainerRunInput): Promise<ContainerR
 
   const memLimit = getContainerMemoryLimitBytes();
   const nanoCpus = getContainerNanoCpus();
+  const binds: string[] = [];
+  if (input.workspacePath) {
+    binds.push(`${input.workspacePath}:/workspace`);
+  }
+  if (input.cacheBinds && input.cacheBinds.length > 0) {
+    for (const bind of input.cacheBinds) {
+      const volName = bind.split(":")[0];
+      if (volName && !volName.startsWith("/") && !volName.startsWith(".")) {
+        await ensureCacheVolume(docker, volName, input.logger);
+      }
+      binds.push(bind);
+    }
+  }
+
+  if (binds.length > 0) {
+    validateBindMounts(binds, [getRunnerWorkspaceRoot()]);
+  }
+
+  const hardeningEnabled = process.env.CONTAINER_HARDENING !== "false";
 
   const container = await docker.createContainer({
     Image: input.image,
     Cmd: input.cmd,
     Tty: false,
+    Labels: {
+      "odinrun.managed": "true",
+      "odinrun.job_id": input.runId,
+      "odinrun.stage": input.stageName,
+      "odinrun.runner_id": getRunnerId(),
+    },
     Env: Object.entries({
       FORCE_COLOR: "1",
       TERM: "xterm-256color",
@@ -267,7 +425,10 @@ export async function runContainer(input: ContainerRunInput): Promise<ContainerR
     HostConfig: {
       ...(memLimit !== null ? { Memory: memLimit } : {}),
       ...(nanoCpus !== null ? { NanoCpus: nanoCpus } : {}),
-      ...(input.workspacePath ? { Binds: [`${input.workspacePath}:/workspace`] } : {}),
+      ...(binds.length > 0 ? { Binds: binds } : {}),
+      ...(hardeningEnabled
+        ? { SecurityOpt: ["no-new-privileges:true"], CapDrop: ["ALL"] }
+        : {}),
     },
     ...(input.workspacePath ? { WorkingDir: "/workspace" } : {}),
   });

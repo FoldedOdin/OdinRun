@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Command } from "commander";
-import chalk from "chalk";
+import { style as chalk } from "../style.js";
 import {
   createClientFromCommand,
   handleCliError,

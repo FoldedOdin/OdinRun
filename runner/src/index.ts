@@ -3,6 +3,7 @@ import "dotenv/config";
 import { pino } from "pino";
 import type { Logger } from "pino";
 import { executeQueuedRun, pingRunnerHeartbeat, killAllActiveContainers } from "./executor.js";
+import { reconcileOrphanedContainers } from "./container-runner.js";
 import { validateRunnerConfig } from "./config.js";
 import { eventBus } from "./InProcessEventBus.js";
 import type { RunnerDomainEvent } from "./events.js";
@@ -11,6 +12,21 @@ import { postEventsBatch } from "./api-client.js";
 function createRunnerLogger(): Logger {
   return pino({
     level: process.env.NODE_ENV === "production" ? "info" : "debug",
+    redact: {
+      paths: [
+        "*.GITHUB_PAT",
+        "*.SSH_PRIVATE_KEY",
+        "*.DEPLOY_KEY",
+        "*.INTERNAL_API_KEY",
+        "*.token",
+        "*.password",
+        "*.secret",
+        "*.apiKey",
+        "headers.authorization",
+        "headers['x-internal-api-key']",
+      ],
+      censor: "[REDACTED]",
+    },
   });
 }
 
@@ -18,6 +34,8 @@ const logger = createRunnerLogger();
 
 async function main(): Promise<void> {
   validateRunnerConfig(logger);
+
+  await reconcileOrphanedContainers(logger);
 
   const intervalMs = 2000;
   const maxConcurrentRuns = Number(process.env.MAX_CONCURRENT_RUNS) || 1;
