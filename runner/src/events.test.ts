@@ -176,4 +176,82 @@ describe("InProcessEventBus", () => {
 
     expect(chunks).toEqual(["stdout:hello stdout", "stderr:hello stderr"]);
   });
+
+  it("enriches events with run context, correlationId, severity, and delivers to sinks", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const sinkEvents: RunnerDomainEvent[] = [];
+
+    bus.registerEnricher((event) => ({
+      ...event,
+      meta: { ...event.meta, runnerEnv: "local" },
+    }));
+
+    bus.registerSink({
+      name: "test-sink",
+      onEvent(event) {
+        sinkEvents.push(event);
+      },
+    });
+    bus.registerSink({
+      name: "failing-sink",
+      async onEvent() {
+        throw new Error("sink error");
+      },
+    });
+
+    bus.publish({
+      id: "",
+      version: 1,
+      type: "RunClaimed",
+      occurredAt: "",
+      source: "runner:r-42",
+      payload: {
+        type: "RunClaimed",
+        runId: "run-99",
+        runnerId: "r-42",
+        pipelineId: "owner/repo",
+      },
+    });
+
+    bus.publish({
+      id: "evt-stage-fail",
+      version: 1,
+      type: "StageFailed",
+      occurredAt: new Date().toISOString(),
+      source: "runner:r-42",
+      payload: {
+        type: "StageFailed",
+        runId: "run-99",
+        stageName: "test",
+        exitCode: 1,
+        attempt: 1,
+        maxAttempts: 2,
+      },
+    });
+
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(sinkEvents).toHaveLength(2);
+    expect(sinkEvents[0]?.id).toBeTruthy();
+    expect(sinkEvents[0]?.occurredAt).toBeTruthy();
+    expect(sinkEvents[0]?.meta).toMatchObject({
+      runId: "run-99",
+      pipelineId: "owner/repo",
+      runnerId: "r-42",
+      correlationId: "run-99",
+      severity: "info",
+      runnerEnv: "local",
+    });
+    expect(sinkEvents[1]?.meta).toMatchObject({
+      runId: "run-99",
+      pipelineId: "owner/repo",
+      stageName: "test",
+      runnerId: "r-42",
+      correlationId: "run-99",
+      severity: "error",
+      runnerEnv: "local",
+    });
+    expect(consoleSpy).toHaveBeenCalled();
+    consoleSpy.mockRestore();
+  });
 });

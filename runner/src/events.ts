@@ -143,6 +143,18 @@ export type RunnerDomainEventPayload =
       outcome: "success" | "failure";
     };
 
+export type RunnerEventSeverity = "debug" | "info" | "warn" | "error";
+
+export interface RunnerEventMeta {
+  runId?: string;
+  pipelineId?: string | null;
+  stageName?: string;
+  runnerId?: string;
+  correlationId?: string;
+  severity?: RunnerEventSeverity;
+  [key: string]: unknown;
+}
+
 export type RunnerDomainEvent = {
   id: string; // UUID for event deduplication
   version: 1;
@@ -150,7 +162,15 @@ export type RunnerDomainEvent = {
   occurredAt: string; // ISO 8601 string
   source: string; // e.g., "runner:{runnerId}" or "api"
   payload: RunnerDomainEventPayload;
+  meta?: RunnerEventMeta;
 };
+
+export type RunnerEventEnricher = (event: RunnerDomainEvent) => RunnerDomainEvent | void;
+
+export interface IRunnerEventSink {
+  readonly name: string;
+  onEvent(event: RunnerDomainEvent): void | Promise<void>;
+}
 
 // ---------------------------------------------------------------------------
 // Interface
@@ -182,4 +202,16 @@ export interface IEventBus {
    * Returns an unsubscribe function.
    */
   subscribeAll(handler: (event: RunnerDomainEvent) => any): () => void;
+
+  /**
+   * Register an enricher that augments events prior to delivery.
+   * Returns an unregister function.
+   */
+  registerEnricher?(enricher: RunnerEventEnricher): () => void;
+
+  /**
+   * Register a downstream sink for enriched domain events.
+   * Returns an unregister function.
+   */
+  registerSink?(sink: IRunnerEventSink): () => void;
 }

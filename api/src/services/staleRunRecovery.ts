@@ -1,6 +1,7 @@
 import type { Logger } from "pino";
 import { container } from "../bootstrap/index.js";
 import type { StageDTO } from "../domain/dto/index.js";
+import { observabilityService } from "./observabilityService.js";
 
 function minutesToMs(minutes: number): number {
   return minutes * 60 * 1000;
@@ -39,6 +40,17 @@ export function startStaleRunRecovery(logger: Logger): { stop: () => void } {
         finishedAt: now,
         stages: updatedStages,
       });
+
+      observabilityService.ingestBatch([
+        {
+          type: "StaleRunRecovered",
+          source: "api",
+          payload: {
+            runId: run.id,
+            pipelineId: run.pipelineId,
+          },
+        },
+      ]);
 
       logger.warn(
         { runId: run.id, eventName: "stale_run_recovered" },

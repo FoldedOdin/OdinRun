@@ -10,7 +10,107 @@ import {
   printJson,
   promptLine,
 } from "../context.js";
-import { colorStatus } from "../formatters.js";
+import { colorStatus, formatBytes } from "../formatters.js";
+
+export interface ParsedPrometheusSample {
+  name: string;
+  labels: Record<string, string>;
+  value: number;
+}
+
+export interface ParsedPrometheusMetric {
+  name: string;
+  type: string;
+  help: string;
+  samples: ParsedPrometheusSample[];
+}
+
+function parsePrometheusLabels(raw: string): Record<string, string> {
+  const labels: Record<string, string> = {};
+  const regex = /([a-zA-Z_][a-zA-Z0-9_]*)="((?:\\.|[^"\\])*)"/g;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(raw)) !== null) {
+    const key = match[1];
+    const val = match[2].replace(/\\n/g, "\n").replace(/\\"/g, '"').replace(/\\\\/g, "\\");
+    labels[key] = val;
+  }
+  return labels;
+}
+
+export function parsePrometheusText(text: string): ParsedPrometheusMetric[] {
+  const byName = new Map<string, ParsedPrometheusMetric>();
+  const sampleToParent = new Map<string, string>();
+  const helpMap = new Map<string, string>();
+  const typeMap = new Map<string, string>();
+
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    if (line.startsWith("# HELP ")) {
+      const rest = line.slice("# HELP ".length);
+      const spaceIdx = rest.indexOf(" ");
+      if (spaceIdx > 0) {
+        helpMap.set(rest.slice(0, spaceIdx), rest.slice(spaceIdx + 1));
+      }
+      continue;
+    }
+
+    if (line.startsWith("# TYPE ")) {
+      const rest = line.slice("# TYPE ".length);
+      const spaceIdx = rest.indexOf(" ");
+      if (spaceIdx > 0) {
+        const name = rest.slice(0, spaceIdx);
+        const type = rest.slice(spaceIdx + 1).trim();
+        typeMap.set(name, type);
+        if (!byName.has(name)) {
+          byName.set(name, {
+            name,
+            type,
+            help: helpMap.get(name) ?? "",
+            samples: [],
+          });
+        }
+        if (type === "histogram") {
+          sampleToParent.set(`${name}_bucket`, name);
+          sampleToParent.set(`${name}_sum`, name);
+          sampleToParent.set(`${name}_count`, name);
+        }
+      }
+      continue;
+    }
+
+    if (line.startsWith("#")) continue;
+
+    const match = /^([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{([^}]*)\})?\s+([^\s]+)$/.exec(line);
+    if (!match) continue;
+
+    const sampleName = match[1];
+    const labelsStr = match[2] ?? "";
+    const value = Number(match[3]);
+    if (!Number.isFinite(value)) continue;
+
+    const parentName = sampleToParent.get(sampleName) ?? sampleName;
+    let metric = byName.get(parentName);
+    if (!metric) {
+      metric = {
+        name: parentName,
+        type: typeMap.get(parentName) ?? "untyped",
+        help: helpMap.get(parentName) ?? "",
+        samples: [],
+      };
+      byName.set(parentName, metric);
+    }
+
+    metric.samples.push({
+      name: sampleName,
+      labels: labelsStr ? parsePrometheusLabels(labelsStr) : {},
+      value,
+    });
+  }
+
+  return Array.from(byName.values());
+}
 
 export function registerSystemCommands(program: Command): void {
   program
@@ -117,4 +217,99 @@ export function registerSystemCommands(program: Command): void {
         process.exit(1);
       }
     });
+
+  program
+    .command("metrics")
+    .description("Fetch and display Prometheus observability metrics (/metrics)")
+    .option("--raw", "Print raw Prometheus exposition text", false)
+    .option("--filter <pattern>", "Filter metrics by name substring")
+    .action(async (options, cmd) => {
+      const client = createClientFromCommand(cmd);
+      try {
+        const rawText = await client.getMetrics();
+        const filterStr =
+          typeof options.filter === "string" && options.filter.trim() !== ""
+            ? options.filter.trim().toLowerCase()
+            : null;
+
+        if (options.raw && !filterStr && !isJsonOutput(cmd)) {
+          process.stdout.write(rawText.endsWith("\n") ? rawText : `${rawText}\n`);
+          return;
+        }
+
+        const parsed = parsePrometheusText(rawText);
+        const filtered = filterStr
+          ? parsed.filter((m) => m.name.toLowerCase().includes(filterStr))
+          : parsed;
+
+        if (isJsonOutput(cmd)) {
+          printJson({ metrics: filtered });
+          return;
+        }
+
+        if (options.raw) {
+          for (const metric of filtered) {
+            if (metric.help) console.log(`# HELP ${metric.name} ${metric.help}`);
+            console.log(`# TYPE ${metric.name} ${metric.type}`);
+            for (const s of metric.samples) {
+              const labelPairs = Object.entries(s.labels)
+                .map(([k, v]) => `${k}="${v}"`)
+                .join(",");
+              console.log(`${s.name}${labelPairs ? `{${labelPairs}}` : ""} ${s.value}`);
+            }
+          }
+          return;
+        }
+
+        console.log(chalk.bold.cyan("\nOdinRun Prometheus Metrics\n"));
+        if (filtered.length === 0) {
+          console.log(chalk.yellow("No metrics matched."));
+          return;
+        }
+
+        for (const metric of filtered) {
+          const activeSamples = metric.samples;
+          if (activeSamples.length === 0) continue;
+
+          console.log(chalk.bold(metric.name) + chalk.gray(` (${metric.type})`));
+          if (metric.help) {
+            console.log(chalk.gray(`  ${metric.help}`));
+          }
+
+          if (metric.type === "histogram") {
+            const sums = activeSamples.filter((s) => s.name === `${metric.name}_sum`);
+            const counts = activeSamples.filter((s) => s.name === `${metric.name}_count`);
+            for (let i = 0; i < counts.length; i += 1) {
+              const countSample = counts[i];
+              const sumSample = sums[i];
+              const labelStr = formatSampleLabels(countSample.labels);
+              const avg =
+                countSample.value > 0 && sumSample
+                  ? ` (avg ${(sumSample.value / countSample.value).toFixed(3)})`
+                  : "";
+              console.log(
+                `  ${labelStr ? `${labelStr} ` : ""}count=${countSample.value}, sum=${sumSample?.value ?? 0}${avg}`,
+              );
+            }
+          } else {
+            for (const s of activeSamples) {
+              const labelStr = formatSampleLabels(s.labels);
+              const displayVal = metric.name.endsWith("_bytes")
+                ? `${s.value} (${formatBytes(s.value)})`
+                : String(s.value);
+              console.log(`  ${labelStr ? `${labelStr}: ` : ""}${chalk.green(displayVal)}`);
+            }
+          }
+          console.log("");
+        }
+      } catch (err) {
+        handleCliError("Failed to fetch metrics", err);
+      }
+    });
+}
+
+function formatSampleLabels(labels: Record<string, string>): string {
+  const entries = Object.entries(labels);
+  if (entries.length === 0) return "";
+  return chalk.cyan(`{${entries.map(([k, v]) => `${k}=${v}`).join(", ")}}`);
 }

@@ -83,6 +83,20 @@ export const runnerService = {
       status: "online",
     });
 
+    observabilityService.ingestBatch([
+      {
+        type: "RunClaimed",
+        source: `runner:${runnerId}`,
+        payload: {
+          runId: dto.id,
+          runnerId,
+          pipelineId: dto.pipelineId,
+          branch: dto.branch,
+          event: dto.event,
+        },
+      },
+    ]);
+
     return { ...dto, _id: dto.id };
   },
 
@@ -103,6 +117,13 @@ export const runnerService = {
         lastHeartbeatAt: now,
         status: "online",
       });
+      observabilityService.ingestBatch([
+        {
+          type: "RunHeartbeat",
+          source: `runner:${runnerId}`,
+          payload: { runId, runnerId, pipelineId: run.pipelineId },
+        },
+      ]);
       runnerServiceLogger.debug(
         { event: "run_heartbeat", runId, runnerId },
         "Run heartbeat received",
@@ -133,6 +154,18 @@ export const runnerService = {
       status: "online",
       ...patch,
     });
+    observabilityService.ingestBatch([
+      {
+        type: "RunnerHeartbeat",
+        source: `runner:${runnerId}`,
+        payload: {
+          runnerId,
+          activeRuns: patch.activeRuns ?? 0,
+          maxConcurrentRuns: patch.maxConcurrentRuns ?? 1,
+          status: "online",
+        },
+      },
+    ]);
   },
 
   async listRunners(): Promise<(Record<string, unknown> & { isStale: boolean })[]> {
@@ -171,6 +204,13 @@ export const runnerService = {
       lastHeartbeatAt: new Date(),
       status: "draining",
     });
+    observabilityService.ingestBatch([
+      {
+        type: "RunnerDrained",
+        source: "api",
+        payload: { runnerId },
+      },
+    ]);
     return true;
   },
 
@@ -191,10 +231,23 @@ export const runnerService = {
 
     const updated = await container.persistence.runRepository.update(runId, patch);
     if (updated !== null) {
-      observabilityService.ingestBatch([{
-        type: "RunStatusChanged",
-        payload: { runId, status },
-      }]);
+      const durationMs =
+        updated.startedAt instanceof Date && updated.finishedAt instanceof Date
+          ? Math.max(0, updated.finishedAt.getTime() - updated.startedAt.getTime())
+          : undefined;
+      observabilityService.ingestBatch([
+        {
+          type: "RunStatusChanged",
+          source: "api",
+          payload: {
+            runId,
+            status,
+            pipelineId: updated.pipelineId,
+            ...(updated.claimedBy ? { runnerId: updated.claimedBy } : {}),
+            ...(durationMs !== undefined ? { durationMs } : {}),
+          },
+        },
+      ]);
       return { ...updated, _id: updated.id };
     }
     return null;
@@ -241,10 +294,18 @@ export const runnerService = {
     if (updated !== null) {
       // Notify WebSocket subscribers that a new stage has been registered.
       const newIdx = index >= 0 ? index : stages.length - 1;
-      observabilityService.ingestBatch([{
-        type: "StageStatusChanged",
-        payload: { runId, stageName, status: stages[newIdx]?.status ?? "pending" },
-      }]);
+      observabilityService.ingestBatch([
+        {
+          type: "StageStatusChanged",
+          source: "api",
+          payload: {
+            runId,
+            pipelineId: run.pipelineId,
+            stageName,
+            status: stages[newIdx]?.status ?? "pending",
+          },
+        },
+      ]);
     }
     return updated !== null;
   },
@@ -285,10 +346,20 @@ export const runnerService = {
     const updated = await container.persistence.runRepository.update(runId, { stages });
     if (!updated) return false;
 
-    observabilityService.ingestBatch([{
-      type: "StageStatusChanged",
-      payload: { runId, stageName, status },
-    }]);
+    observabilityService.ingestBatch([
+      {
+        type: "StageStatusChanged",
+        source: "api",
+        payload: {
+          runId,
+          pipelineId: run.pipelineId,
+          stageName,
+          status,
+          ...(stage.exitCode !== null ? { exitCode: stage.exitCode } : {}),
+          ...(stage.durationMs !== null ? { durationMs: stage.durationMs } : {}),
+        },
+      },
+    ]);
 
     if (status === "success" || status === "failed") {
       const pipelineId = run.pipelineId;
@@ -339,7 +410,15 @@ export const runnerService = {
     observabilityService.ingestBatch([
       {
         type: "LogChunkReceived",
-        payload: { type: "log", runId, stageName, chunk, timestamp: new Date().toISOString() },
+        source: "api",
+        payload: {
+          type: "log",
+          runId,
+          pipelineId: run.pipelineId,
+          stageName,
+          chunk,
+          timestamp: new Date().toISOString(),
+        },
       },
     ]);
     return true;
@@ -373,6 +452,24 @@ export const runnerService = {
     };
 
     const updated = await container.persistence.runRepository.update(runId, { stages });
+    if (updated !== null) {
+      observabilityService.ingestBatch([
+        {
+          type: "StageMetricsIngested",
+          source: "api",
+          payload: {
+            runId,
+            pipelineId: run.pipelineId,
+            stageName,
+            cpuSeconds,
+            cpuPercentAvg,
+            cpuPercentMax,
+            memBytesMax,
+            costUsdEstimated,
+          },
+        },
+      ]);
+    }
     return updated !== null;
   },
 } as const;

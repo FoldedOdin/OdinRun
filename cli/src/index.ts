@@ -47,7 +47,7 @@ const program = new Command();
 program
   .name("pos")
   .description("OdinRun CLI — headless CI/CD control plane and observability")
-  .version("1.0.0")
+  .version("2.0.0")
   .option("-u, --url <url>", "OdinRun API base URL (overrides ODINRUN_URL / PIPELINEOS_URL)")
   .option("-k, --api-key <key>", "API key / INTERNAL_API_KEY")
   .option("--json", "Output raw JSON for scripting", false);

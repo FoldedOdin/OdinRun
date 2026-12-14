@@ -4,6 +4,7 @@ import { FailureContextBuilder } from "./remediation/FailureContextBuilder.js";
 import { RuleEngine } from "./remediation/RuleEngine.js";
 import { RecoveryActionFactory, type RecoveryActionDecision } from "./remediation/RecoveryActions.js";
 import { AIEngine } from "./ai/AIEngine.js";
+import { observabilityService } from "./observabilityService.js";
 
 export interface RemediationRuleView {
   id: string;
@@ -232,6 +233,18 @@ export const remediationService = {
     const builder = new FailureContextBuilder(container.persistence, container.logStorage);
     const context = await builder.build(input.runId, input.stageName, input.stageError, input.exitCode);
 
+    observabilityService.ingestBatch([
+      {
+        type: "RemediationStarted",
+        source: "api",
+        payload: {
+          runId: context.runId,
+          pipelineId: context.pipelineId,
+          stageName: context.stageName,
+        },
+      },
+    ]);
+
     const rules = await container.persistence.remediationRuleRepository.findActive();
     const engine = new RuleEngine();
     
@@ -255,9 +268,45 @@ export const remediationService = {
           updatedAt: new Date(),
         };
         await container.persistence.remediationHistoryRepository.create(attempt);
+        observabilityService.ingestBatch([
+          {
+            type: "RuleMatched",
+            source: "api",
+            payload: {
+              runId: context.runId,
+              pipelineId: context.pipelineId,
+              stageName: context.stageName,
+              ruleId: "ai-remediation",
+              ruleName: "AI Remediation",
+              actionType: aiDecision.action,
+            },
+          },
+          {
+            type: "RemediationFinished",
+            source: "api",
+            payload: {
+              runId: context.runId,
+              pipelineId: context.pipelineId,
+              stageName: context.stageName,
+              outcome: "success",
+            },
+          },
+        ]);
         return { action: aiDecision, context };
       }
 
+      observabilityService.ingestBatch([
+        {
+          type: "RemediationFinished",
+          source: "api",
+          payload: {
+            runId: context.runId,
+            pipelineId: context.pipelineId,
+            stageName: context.stageName,
+            outcome: "failure",
+          },
+        },
+      ]);
       return { action: null, context };
     }
 
@@ -280,6 +329,31 @@ export const remediationService = {
     
     // Also update stats for the rule
     await this.recordRuleApplication({ ruleId: result.rule.id, outcome: "attempt" });
+
+    observabilityService.ingestBatch([
+      {
+        type: "RuleMatched",
+        source: "api",
+        payload: {
+          runId: context.runId,
+          pipelineId: context.pipelineId,
+          stageName: context.stageName,
+          ruleId: result.rule.id,
+          ruleName: result.rule.name,
+          actionType: decision.action,
+        },
+      },
+      {
+        type: "RemediationFinished",
+        source: "api",
+        payload: {
+          runId: context.runId,
+          pipelineId: context.pipelineId,
+          stageName: context.stageName,
+          outcome: "success",
+        },
+      },
+    ]);
 
     return { action: decision, context };
   },

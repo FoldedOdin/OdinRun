@@ -4,6 +4,7 @@
  */
 import type { Logger } from "pino";
 import { container } from "../bootstrap/index.js";
+import { observabilityService } from "./observabilityService.js";
 
 type GithubEventName = "push" | "pull_request";
 
@@ -95,6 +96,20 @@ export async function processGithubWebhookEvent(input: {
     status: "queued",
     stages: [],
   });
+
+  observabilityService.ingestBatch([
+    {
+      type: "RunQueued",
+      source: "api",
+      payload: {
+        runId: run.id,
+        pipelineId,
+        branch,
+        event,
+        triggeredBy,
+      },
+    },
+  ]);
 
   logger.info(
     { runId: run.id, pipelineId, event, eventName: "webhook_received", deliveryId },

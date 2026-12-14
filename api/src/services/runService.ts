@@ -3,6 +3,7 @@
  * Expanded when REST run endpoints are implemented.
  */
 import { container } from "../bootstrap/index.js";
+import { observabilityService } from "./observabilityService.js";
 export type RunStatus = "queued" | "running" | "success" | "failed" | "cancelled";
 
 export interface RunsListResult {
@@ -64,6 +65,21 @@ export const runService = {
       status: "queued",
       stages: [],
     });
+
+    observabilityService.ingestBatch([
+      {
+        type: "RunQueued",
+        source: "api",
+        payload: {
+          runId: replay.id,
+          pipelineId: replay.pipelineId,
+          branch: replay.branch,
+          event: replay.event,
+          triggeredBy: replay.triggeredBy,
+          replayOf: id,
+        },
+      },
+    ]);
 
     return replay as unknown as Record<string, unknown>;
   },

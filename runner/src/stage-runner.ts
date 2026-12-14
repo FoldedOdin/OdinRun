@@ -112,9 +112,18 @@ export async function runStage(
       occurredAt: new Date().toISOString(),
       source: `runner:${getRunnerId()}`,
       payload: { type: "StageStarted", runId, stageName, image, attempt },
+      meta: { pipelineId: _pipelineId },
     });
 
     if (attempt > 1) {
+      eventBus.publish({
+        id: randomUUID(),
+        version: 1,
+        type: "RetryStarted",
+        occurredAt: new Date().toISOString(),
+        source: `runner:${getRunnerId()}`,
+        payload: { type: "RetryStarted", runId, stageName, attempt },
+      });
       await appendLogs(
         runId,
         stageName,
@@ -221,6 +230,16 @@ export async function runStage(
           durationMs: Date.now() - wallStart,
         },
       });
+      if (attempt > 1) {
+        eventBus.publish({
+          id: randomUUID(),
+          version: 1,
+          type: "RetrySucceeded",
+          occurredAt: new Date().toISOString(),
+          source: `runner:${getRunnerId()}`,
+          payload: { type: "RetrySucceeded", runId, stageName, attempt },
+        });
+      }
 
       if (workspacePath) {
         if (stage.artifacts && stage.artifacts.length > 0) {
@@ -260,6 +279,16 @@ export async function runStage(
         maxAttempts,
       },
     });
+    if (attempt > 1) {
+      eventBus.publish({
+        id: randomUUID(),
+        version: 1,
+        type: "RetryFailed",
+        occurredAt: new Date().toISOString(),
+        source: `runner:${getRunnerId()}`,
+        payload: { type: "RetryFailed", runId, stageName, attempt },
+      });
+    }
 
     const diagnosis = await fetchDiagnosis(runId, stageName);
     if (diagnosis?.summary) {
@@ -274,10 +303,23 @@ export async function runStage(
       result.statusCode
     );
 
-    if (remediation && remediation.action !== "abort") {
+    if (remediation && typeof remediation.action === "string" && remediation.action !== "abort") {
       maxAttempts = remediation.maxAttempts;
       backoffSeconds = remediation.backoffSeconds;
       attempt = remediation.attemptNumber;
+      eventBus.publish({
+        id: randomUUID(),
+        version: 1,
+        type: "RetryScheduled",
+        occurredAt: new Date().toISOString(),
+        source: `runner:${getRunnerId()}`,
+        payload: {
+          type: "RetryScheduled",
+          runId,
+          stageName,
+          delayMs: Math.max(0, (backoffSeconds ?? 0) * 1000),
+        },
+      });
 
       if (remediation.action === "command" && remediation.command && workspacePath) {
         await appendLogs(runId, stageName, `[pipelineos] remediation: running command: ${remediation.command}\n`);

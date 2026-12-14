@@ -3,9 +3,11 @@ import type { Logger } from "pino";
 import { pinoHttp } from "pino-http";
 import { corsMiddleware } from "./middleware/cors.js";
 import { errorHandler } from "./middleware/errorHandler.js";
+import { httpMetricsMiddleware } from "./middleware/httpMetrics.js";
 import { requestIdMiddleware } from "./middleware/requestId.js";
 import { analyticsRouter } from "./routes/analytics.js";
 import { healthRouter } from "./routes/health.js";
+import { metricsRouter } from "./routes/metrics.js";
 import { remediationRouter } from "./routes/remediation.js";
 import { settingsRouter } from "./routes/settings.js";
 import { runnerRouter } from "./routes/runner.js";
@@ -36,6 +38,7 @@ export function createApp(logger: Logger): express.Express {
   const app = express();
   app.disable("x-powered-by");
   app.use(requestIdMiddleware);
+  app.use(httpMetricsMiddleware);
   app.use(
     pinoHttp({
       logger,
@@ -59,6 +62,7 @@ export function createApp(logger: Logger): express.Express {
     }),
   );
   app.use(healthRouter);
+  app.use(metricsRouter);
   app.use(webhooksRouter);
   app.use(runnerRouter); // internal endpoints
   app.use(seedRouter); // seed endpoint

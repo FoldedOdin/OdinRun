@@ -32,6 +32,7 @@ All operation commands accept:
 ### Setup & Health
 - `pos init [--url <url>] [--api-key <key>]` — Save API URL and key for the CLI.
 - `pos doctor` — Check API, database, queue, runner fleet, and GitHub App status.
+- `pos metrics [--raw] [--filter <pattern>]` — Fetch and display Prometheus observability metrics from `/metrics` (supports `--json`).
 - `pos setup status` — Check whether pipelines and GitHub credentials are configured.
 - `pos setup init <repoUrl> [--branch main] [--write] [--commit]` — Detect project context, generate `.odinrun.yml`, optionally write it locally or register & trigger an initial run.
 

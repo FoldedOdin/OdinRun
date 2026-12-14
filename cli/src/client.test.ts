@@ -223,4 +223,24 @@ describe("PipelineClient", () => {
       signal: undefined,
     });
   });
+
+  it("fetches raw Prometheus metrics via getMetrics", async () => {
+    const promText = "# TYPE odinrun_runs_queued_total counter\nodinrun_runs_queued_total 3\n";
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: async () => promText,
+    });
+
+    const text = await client.getMetrics();
+    expect(text).toBe(promText);
+    expect(fetchMock).toHaveBeenCalledWith("http://test/metrics", {
+      method: "GET",
+      headers: {
+        Accept: "text/plain",
+        Authorization: "Bearer test-key",
+      },
+      signal: undefined,
+    });
+  });
 });

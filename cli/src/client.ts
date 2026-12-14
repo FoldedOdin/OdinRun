@@ -108,6 +108,13 @@ export class PipelineClient {
     return this.request("GET", `/health`);
   }
 
+  async getMetrics(): Promise<string> {
+    const res = await this.requestRaw("GET", `/metrics`, {
+      Accept: "text/plain",
+    });
+    return await res.text();
+  }
+
   // --- Setup ---
 
   async getSetupStatus() {

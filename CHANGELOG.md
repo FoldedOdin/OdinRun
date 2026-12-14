@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-14
+
+### Changed
+- **Headless CLI-First Architecture (UI to CLI)**:
+  - Transitioned OdinRun to a headless control-plane + runner architecture (`./odinrun start` with SQLite + In-Memory queue) operated via the `pos` / `odinrun` CLI (`@odinrun/cli` v2.0.0).
+  - Removed the web frontend container from default Compose orchestration in favor of terminal-first workflows (`pos setup`, `pos pipelines`, `pos runs watch`, `pos logs -f`, `pos diagnose`, `pos rules`, `pos analytics`).
+
+### Added
+- **Event Bus Enrichment & Sinks**:
+  - Upgraded [`ObservabilityService`](api/src/services/observabilityService.ts) and runner [`InProcessEventBus`](runner/src/InProcessEventBus.ts) with canonical envelope normalization, bounded run-context caching (`pipelineId`, `runnerId`), `AsyncLocalStorage` request/trace correlation (`x-request-id`, W3C `traceparent`), explicit-ID deduplication, pluggable enrichers, and error-isolated `IObservabilitySink` fanout.
+  - Emitted enriched lifecycle events across `runnerService`, `webhookService`, `runService`, `remediationService`, `staleRunRecovery`, `runnerFleetMonitor`, and `stage-runner`.
+- **Prometheus Observability (`PrometheusSink` & `/metrics`)**:
+  - Added zero-dependency [`PrometheusSink`](api/src/services/prometheusSink.ts) tracking run, stage, resource/cost, log, artifact, remediation, retry, runner fleet, event bus, HTTP request, and Node.js runtime metrics.
+  - Exposed `GET /metrics` (`text/plain; version=0.0.4; charset=utf-8`, with optional `METRICS_AUTH_TOKEN` bearer auth) and HTTP request metrics middleware.
+  - Added `pos metrics [--raw] [--filter <pattern>] [--json]` command to `@odinrun/cli` to inspect Prometheus metrics directly from the terminal.
+
 ## [1.0.0] - 2026-09-20
 
 ### Added

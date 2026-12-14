@@ -1,5 +1,6 @@
 import type { Logger } from "pino";
 import { container } from "../bootstrap/index.js";
+import { observabilityService } from "./observabilityService.js";
 
 function minutesToMs(minutes: number): number {
   return minutes * 60 * 1000;
@@ -31,6 +32,13 @@ export function startRunnerFleetMonitor(logger: Logger): { stop: () => void } {
           runnerId: runner.runnerId,
           status: "offline",
         });
+        observabilityService.ingestBatch([
+          {
+            type: "RunnerOffline",
+            source: "api",
+            payload: { runnerId: runner.runnerId },
+          },
+        ]);
         logger.warn(
           { runnerId: runner.runnerId, eventName: "runner_marked_offline" },
           "marked stale runner as offline",
